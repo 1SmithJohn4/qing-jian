@@ -897,3 +897,23 @@ body[data-theme="dark"] .flip-back .flip-shade {
   .reader-footer .nav-btn, .pdf-bar .nav-btn, .pdf-bar .icon-btn { flex: 0 0 auto; white-space: nowrap; padding: 8px 10px; }
   .reader-progress { flex: 1 1 auto; min-width: 0; font-size: 12.5px; }
 }
+
+/* v0.5.3：避开手机状态栏/手势条（viewport-fit=cover 时工具栏不能压在状态栏下） */
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); }
+@media (max-width: 640px) and (pointer: coarse) {
+  :root { --safe-top: max(env(safe-area-inset-top, 0px), 32px); --safe-bottom: max(env(safe-area-inset-bottom, 0px), 16px); }
+}
+.reader-header { padding-top: calc(10px + var(--safe-top)); }
+.reader-footer, .pdf-bar { padding-bottom: calc(10px + var(--safe-bottom)); }
+.reader-content { padding-top: calc(76px + var(--safe-top)); padding-bottom: calc(72px + var(--safe-bottom)); }
+.pdf-wrap { padding-top: calc(68px + var(--safe-top)); padding-bottom: calc(68px + var(--safe-bottom)); }
+#shelf-view { padding-top: calc(40px + var(--safe-top)); padding-bottom: calc(60px + var(--safe-bottom)); }
+.drawer, .search-drawer, .settings-panel { padding-top: var(--safe-top); }
+.page-indicator { bottom: calc(12px + var(--safe-bottom)); }
+@media (max-width: 640px) {
+  .reader-header { padding-top: calc(8px + var(--safe-top)); }
+  .reader-footer, .pdf-bar { padding-bottom: calc(8px + var(--safe-bottom)); }
+  .reader-content { padding-top: calc(68px + var(--safe-top)); padding-bottom: calc(64px + var(--safe-bottom)); }
+  .pdf-wrap { padding-top: calc(62px + var(--safe-top)); padding-bottom: calc(62px + var(--safe-bottom)); }
+  #shelf-view { padding-top: calc(24px + var(--safe-top)); }
+}
