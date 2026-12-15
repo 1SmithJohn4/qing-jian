@@ -887,3 +887,13 @@ body[data-theme="dark"] .flip-back .flip-shade {
 @media (prefers-reduced-motion: reduce) {
   .flip-strip { will-change: auto; }
 }
+
+/* v0.5.2：手机窄屏工具栏——按钮等分整行不再溢出，书名隐藏让位 */
+@media (max-width: 640px) {
+  .reader-header { overflow-x: hidden; gap: 5px; padding: 8px; }
+  .reader-title { display: none; }
+  .reader-header .icon-btn { flex: 1 1 0; min-width: 0; padding: 8px 2px; font-size: 14px; text-align: center; }
+  .reader-footer, .pdf-bar { gap: 8px; padding: 8px 10px; }
+  .reader-footer .nav-btn, .pdf-bar .nav-btn, .pdf-bar .icon-btn { flex: 0 0 auto; white-space: nowrap; padding: 8px 10px; }
+  .reader-progress { flex: 1 1 auto; min-width: 0; font-size: 12.5px; }
+}
