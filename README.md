@@ -8,7 +8,7 @@
 |---|---|---|
 | Web / 单文件预览 | Vite + 原生 JS/CSS | ✅ 已构建并验证，可直接打开查阅 |
 | Windows | Electron + electron-builder | ⚙️ 工程与打包配置就绪，需在 Windows（或带 Wine 的环境）执行打包生成 .exe |
-| Android | Capacitor 7 | ⚙️ Android 工程已生成（`android/`），需 JDK 17+ / Android Studio 编译 .apk |
+| Android | Capacitor 7 | ⚙️ Android 工程已生成（`android/`），需 JDK 21+ / Android Studio 编译 .apk |
 
 > 架构选择理由：阅读器逻辑（解析、书架、排版、进度）只写一份，Electron 与 Capacitor 只是壳，
 > 后续优化功能三端同步生效；原生 JS 无框架依赖，体积小、启动快，单文件预览也容易内联。
@@ -76,7 +76,7 @@ npm run dist:win   # = npm run build && electron-builder --win
 
 ## Android 版打包（.apk）
 
-需要：JDK 17+、Android Studio（或 Android SDK + 命令行工具）。`android/` 工程已由 Capacitor 生成。
+需要：JDK 21+、Android Studio（或 Android SDK + 命令行工具）。`android/` 工程已由 Capacitor 生成。
 
 ```bash
 npm install
