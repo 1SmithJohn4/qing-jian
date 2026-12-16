@@ -245,3 +245,63 @@ export function flipRequestDecision({ phase, elapsedMs = 0, pendingCount = 0, du
   if (phase === 'switching' || elapsedMs < queueWindowMs) return pendingCount < 3 ? 'queue' : 'drop';
   return 'interrupt';
 }
+
+/* ---------- v0.6.0 仿真卷页（起点式斜向卷角）几何 ----------
+ * 折线斜贯页面：上端点跑得快、下端点跑得慢，页角从右下（上一页为左下）
+ * 卷起。正面 = 页面在折线内侧的部分；纸背 = 折起部分沿折线镜像反射后
+ * 的区域，内容同样镜像（透字效果）。纯几何，可单测。 */
+function clipHalfPlane(poly, A, B, keepSign) {
+  const out = [];
+  const cross = (P) => (B.x - A.x) * (P.y - A.y) - (B.y - A.y) * (P.x - A.x);
+  for (let i = 0; i < poly.length; i++) {
+    const cur = poly[i];
+    const prev = poly[(i + poly.length - 1) % poly.length];
+    const cCur = cross(cur) * keepSign;
+    const cPrev = cross(prev) * keepSign;
+    if (cCur >= 0) {
+      if (cPrev < 0) {
+        const t = cPrev / (cPrev - cCur);
+        out.push({ x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t });
+      }
+      out.push(cur);
+    } else if (cPrev >= 0) {
+      const t = cPrev / (cPrev - cCur);
+      out.push({ x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t });
+    }
+  }
+  return out;
+}
+
+export function curlGeometry(progress, width, height, direction = 1) {
+  const p = Math.min(1, Math.max(0, Number(progress) || 0));
+  const W = Math.max(1, width);
+  const H = Math.max(1, height);
+  const smooth = p * p * (3 - 2 * p);
+  const r = 1.18 * smooth; // 末段折线完全扫出页面，正面不留残角
+  const dir = direction > 0 ? 1 : -1;
+  const topX = dir > 0 ? W * (1 - 1.5 * r) : W * 1.5 * r;
+  const botX = dir > 0 ? W * (1 - 0.85 * r) : W * 0.85 * r;
+  const T = { x: topX, y: 0 };
+  const B = { x: botX, y: H };
+  const rect = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }];
+  const front = clipHalfPlane(rect, T, B, dir);
+  const folded = clipHalfPlane(rect, T, B, -dir);
+  const dx = B.x - T.x;
+  const dy = B.y - T.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const a = 2 * ux * ux - 1;
+  const b = 2 * ux * uy;
+  const c = 2 * ux * uy;
+  const d = 2 * uy * uy - 1;
+  const e = T.x - (a * T.x + c * T.y);
+  const f = T.y - (b * T.x + d * T.y);
+  const reflect = (P) => ({ x: a * P.x + c * P.y + e, y: b * P.x + d * P.y + f });
+  const back = folded.map(reflect);
+  // 纸背明暗渐变方向：垂直折线、指向纸背区域
+  const nx = dir > 0 ? -uy : uy;
+  const ny = dir > 0 ? ux : -ux;
+  const shadeAngle = Math.atan2(nx, -ny) * 180 / Math.PI;
+  return { front, back, matrix: [a, b, c, d, e, f], fold: [T, B], shadeAngle };
+}

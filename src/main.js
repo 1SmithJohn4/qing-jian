@@ -6,7 +6,7 @@ import { clampFontSize, stepFontSize, clickZone, isDragDistance, FONT_SIZE_MIN, 
   pageCountFromScrollWidth, clampPage, pageForX, turnPageTarget, pageForOffset,
   ratioToOffset, offsetToRatio, migrateProgress, swipeDirection,
   flipPlan, flipShadeOpacity, flipRequestDecision,
-  normalizeFlipSpeed, flipDurationMs, FLIP_STRIPS, flipStripAngles } from './paging.js';
+  normalizeFlipSpeed, flipDurationMs, FLIP_STRIPS, flipStripAngles, curlGeometry } from './paging.js';
 import { searchUnits, findMatches, joinPdfTextItems, itemsForMatch, makeExcerpt, SEARCH_RESULT_LIMIT } from './search.js';
 import { SAMPLE_TITLE, SAMPLE_TEXT } from './sample.js';
 
@@ -807,6 +807,58 @@ function buildFlipLeaf(snap, direction) {
   return { leaf, strips };
 }
 
+
+/** v0.6.0 仿真卷页：斜向折线扫过页面，正面裁剪、纸背镜像反射（起点式卷角） */
+function buildCurlLeaf(snap, direction) {
+  const leaf = placeFlipEl(document.createElement('div'), snap.rect);
+  leaf.className = 'flip-leaf curl-leaf';
+  const frontWrap = document.createElement('div');
+  frontWrap.className = 'curl-front';
+  frontWrap.appendChild(snap.makeContent(false));
+  const frontShade = document.createElement('div');
+  frontShade.className = 'curl-front-shade';
+  frontWrap.appendChild(frontShade);
+  const backWrap = document.createElement('div');
+  backWrap.className = 'curl-back-wrap';
+  const backClip = document.createElement('div');
+  backClip.className = 'curl-back-clip';
+  const backInner = document.createElement('div');
+  backInner.className = 'curl-back-inner';
+  backInner.appendChild(snap.makeContent(true));
+  backClip.appendChild(backInner);
+  const backShade = document.createElement('div');
+  backShade.className = 'curl-back-shade';
+  backClip.appendChild(backShade);
+  backWrap.appendChild(backClip);
+  leaf.append(frontWrap, backWrap);
+  const W = snap.rect.width;
+  const H = snap.rect.height;
+  const poly = (pts) => pts.length
+    ? `polygon(${pts.map((pt) => `${pt.x.toFixed(1)}px ${pt.y.toFixed(1)}px`).join(',')})`
+    : 'polygon(0 0,0 0,0 0)';
+  function render(progress) {
+    const g = curlGeometry(progress, W, H, direction);
+    frontWrap.style.clipPath = poly(g.front);
+    backClip.style.clipPath = poly(g.back);
+    const [a, b, c, d, e, f] = g.matrix;
+    backInner.style.transform = `matrix(${a},${b},${c},${d},${e},${f})`;
+    const strength = flipShadeOpacity(progress);
+    backShade.style.background =
+      `linear-gradient(${g.shadeAngle.toFixed(1)}deg,` +
+      `rgba(38,30,20,${(0.34 * strength).toFixed(3)}) 0%,` +
+      `rgba(255,252,244,${(0.20 * strength).toFixed(3)}) 42%,` +
+      `rgba(38,30,20,${(0.22 * strength).toFixed(3)}) 78%,` +
+      `rgba(38,30,20,${(0.30 * strength).toFixed(3)}) 100%)`;
+    frontShade.style.background =
+      `linear-gradient(${g.shadeAngle.toFixed(1)}deg,` +
+      `transparent 55%,rgba(38,30,20,${(0.16 * strength).toFixed(3)}) 100%)`;
+    backWrap.style.filter =
+      `drop-shadow(${-10 * strength}px ${8 * strength}px ${14 * strength}px rgba(38,30,20,${0.35 * strength}))`;
+  }
+  render(direction > 0 ? 0 : 1);
+  return { leaf, render };
+}
+
 /**
  * 执行一次仿真翻页：switchFn 负责把底层切到目标页（进度以目标页为准保存）。
  * 返回 Promise，动画结束/被打断后 resolve；覆盖层必定清理。
@@ -820,19 +872,16 @@ function runFlip(direction, switchFn) {
   };
   flipState = state;
   let leaf = null;
-  let strips = [];
   let underlay = null;
-  let overlays = [];
-  let animations = [];
+  let raf = 0;
   let done = false;
   return new Promise((resolve) => {
     const cleanup = () => {
       if (done) return;
       done = true;
-      for (const a of animations) { try { a.cancel(); } catch { /* 已结束 */ } }
+      cancelAnimationFrame(raf);
       leaf?.remove();
       underlay?.remove();
-      for (const el of overlays) el.remove();
       const flow = pageFlowEl();
       if (flow) flow.style.transition = '';
       resolve();
@@ -841,9 +890,11 @@ function runFlip(direction, switchFn) {
     (async () => {
       try {
         const flow = pageFlowEl();
-        if (flow) flow.style.transition = 'none'; // 底层切页不平移，避免与活页双重运动
+        if (flow) flow.style.transition = 'none';
+        let curl = null;
         if (plan.leafSource === 'current') {
-          ({ leaf, strips } = buildFlipLeaf(snapshotPage(), direction));
+          curl = buildCurlLeaf(snapshotPage(), direction);
+          leaf = curl.leaf;
           stage.appendChild(leaf);
         } else {
           const snap = snapshotPage();
@@ -852,61 +903,26 @@ function runFlip(direction, switchFn) {
           underlay.appendChild(snap.makeContent(false));
           stage.appendChild(underlay);
         }
-        await switchFn(); // 底层切到目标页（跨章渲染/PDF 渲染期间活页或快照盖住，不闪烁）
+        await switchFn();
         if (done) return;
         if (plan.leafSource === 'target') {
-          ({ leaf, strips } = buildFlipLeaf(snapshotPage(), direction));
+          curl = buildCurlLeaf(snapshotPage(), direction);
+          leaf = curl.leaf;
           stage.appendChild(leaf);
         }
-        // 底层受光层：宽幅柔和投影 + 书脊弧形明暗 + 受光高光带，
-        // 全部渐显渐隐（无硬线突然出现/消失），位于底层页之上、活页之下
-        const leafRect = {
-          left: parseFloat(leaf.style.left), top: parseFloat(leaf.style.top),
-          width: parseFloat(leaf.style.width), height: parseFloat(leaf.style.height),
-        };
-        const shadow = placeFlipEl(document.createElement('div'), leafRect);
-        shadow.className = 'flip-cast-shadow';
-        const spineShade = placeFlipEl(document.createElement('div'), leafRect);
-        spineShade.className = 'flip-spine-shade';
-        const underlight = placeFlipEl(document.createElement('div'), leafRect);
-        underlight.className = 'flip-underlight';
-        overlays = [shadow, spineShade, underlight];
-        for (const el of overlays) stage.insertBefore(el, leaf);
         state.phase = 'animating';
         state.startedAt = Date.now();
-        // 角度/弯曲/明暗曲线已编码进采样关键帧（起手轻缓、中段顺畅、落页减速），
-        // 时间轴保持 linear，避免与缓动叠加顿挫
-        const timing = { duration: state.durationMs, easing: 'linear', fill: 'forwards' };
-        const offsets = [0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.87, 0.95, 1];
-        const stripAngles = offsets.map((p) => flipStripAngles(p, direction));
-        animations = strips.map((strip, i) => strip.animate(
-          offsets.map((p, k) => ({ transform: `rotateY(${stripAngles[k][i]}deg)`, offset: p })),
-          timing,
-        ));
-        animations.push(
-          shadow.animate(offsets.map((p) => ({
-            opacity: flipShadeOpacity(p) * 0.5,
-            transform: `scaleX(${0.45 + 0.55 * flipShadeOpacity(p)})`,
-            offset: p,
-          })), timing),
-          spineShade.animate(offsets.map((p) => ({
-            // 书脊明暗随纸页抬起渐显、落页时柔和消散
-            opacity: Math.pow(flipShadeOpacity(Math.min(1, p * 1.12)), 0.8),
-            offset: p,
-          })), timing),
-          underlight.animate(offsets.map((p) => ({
-            opacity: flipShadeOpacity(p) * 0.6,
-            backgroundPosition: `${110 - 120 * p}% 0`,
-            offset: p,
-          })), timing),
-        );
-        leaf.querySelectorAll('.flip-shade').forEach((shade) => {
-          animations.push(shade.animate(
-            offsets.map((p) => ({ opacity: flipShadeOpacity(p) * 0.85, offset: p })),
-            timing,
-          ));
+        const t0 = performance.now();
+        await new Promise((animDone) => {
+          const frame = (now) => {
+            if (done) { animDone(); return; }
+            const p = Math.min(1, (now - t0) / state.durationMs);
+            curl.render(direction > 0 ? p : 1 - p);
+            if (p < 1) raf = requestAnimationFrame(frame);
+            else animDone();
+          };
+          raf = requestAnimationFrame(frame);
         });
-        await Promise.all(animations.map((a) => a.finished.catch(() => {})));
       } catch (e) {
         console.error('仿真翻页失败，已落页', e);
       } finally {

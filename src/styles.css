@@ -917,3 +917,20 @@ body[data-theme="dark"] .flip-back .flip-shade {
   .pdf-wrap { padding-top: calc(62px + var(--safe-top)); padding-bottom: calc(62px + var(--safe-bottom)); }
   #shelf-view { padding-top: calc(24px + var(--safe-top)); }
 }
+
+/* v0.6.0 仿真卷页（斜向卷角）：正面裁剪 + 纸背镜像 + 折线明暗/投影 */
+.curl-leaf { overflow: visible; }
+.curl-front, .curl-back-wrap, .curl-back-clip {
+  position: absolute; inset: 0; pointer-events: none;
+}
+.curl-front { background: var(--paper-noise), var(--reader-bg); }
+.curl-back-clip { background: var(--paper-noise), var(--reader-bg); }
+.curl-back-inner {
+  position: absolute; inset: 0; transform-origin: 0 0; pointer-events: none;
+}
+.curl-back-inner .flip-back-clone { transform: none; opacity: .16; }
+.curl-front-shade, .curl-back-shade {
+  position: absolute; inset: 0; pointer-events: none;
+}
+body[data-theme="dark"] .curl-front,
+body[data-theme="dark"] .curl-back-clip { background: var(--paper-noise), var(--reader-bg); }
