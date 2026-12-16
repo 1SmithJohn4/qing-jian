@@ -818,6 +818,8 @@ function buildCurlLeaf(snap, direction) {
   const frontShade = document.createElement('div');
   frontShade.className = 'curl-front-shade';
   frontWrap.appendChild(frontShade);
+  const shadow = document.createElement('div');
+  shadow.className = 'curl-shadow';
   const backWrap = document.createElement('div');
   backWrap.className = 'curl-back-wrap';
   const backClip = document.createElement('div');
@@ -830,7 +832,7 @@ function buildCurlLeaf(snap, direction) {
   backShade.className = 'curl-back-shade';
   backClip.appendChild(backShade);
   backWrap.appendChild(backClip);
-  leaf.append(frontWrap, backWrap);
+  leaf.append(frontWrap, shadow, backWrap);
   const W = snap.rect.width;
   const H = snap.rect.height;
   const poly = (pts) => pts.length
@@ -852,8 +854,11 @@ function buildCurlLeaf(snap, direction) {
     frontShade.style.background =
       `linear-gradient(${g.shadeAngle.toFixed(1)}deg,` +
       `transparent 55%,rgba(38,30,20,${(0.16 * strength).toFixed(3)}) 100%)`;
-    backWrap.style.filter =
-      `drop-shadow(${-10 * strength}px ${8 * strength}px ${14 * strength}px rgba(38,30,20,${0.35 * strength}))`;
+    shadow.style.transform =
+      `translate(${g.foldMid.x}px,${g.foldMid.y}px) rotate(${(g.foldAngle - 90).toFixed(1)}deg) translate(-50%,-50%)`;
+    shadow.style.opacity = String(strength);
+    // 末段纸背越过书脊后淡出，避免落页瞬间跳变
+    backWrap.style.opacity = progress > 0.85 ? String(Math.max(0, (1 - progress) / 0.15)) : '1';
   }
   render(direction > 0 ? 0 : 1);
   return { leaf, render };

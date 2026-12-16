@@ -934,3 +934,17 @@ body[data-theme="dark"] .flip-back .flip-shade {
 }
 body[data-theme="dark"] .curl-front,
 body[data-theme="dark"] .curl-back-clip { background: var(--paper-noise), var(--reader-bg); }
+
+/* v0.6.1 卷页流畅度：投影改用 transform 移动的预绘条带（不再逐帧 drop-shadow 滤镜） */
+.curl-leaf { overflow: hidden; }
+.curl-front, .curl-back-clip { will-change: clip-path; }
+.curl-back-inner { will-change: transform; }
+.curl-shadow {
+  position: absolute; left: 0; top: 0; width: 120px; height: 220%;
+  transform-origin: 0 0; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent 0%,
+    rgba(38,30,20,.05) 38%, rgba(38,30,20,.20) 62%,
+    rgba(38,30,20,.06) 82%, transparent 100%);
+  will-change: transform, opacity;
+}
+.curl-front, .curl-back-clip { contain: strict; }
