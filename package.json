@@ -1,6 +1,6 @@
 {
   "name": "qing-jian",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "description": "青简——水墨风格小说阅读器，支持 EPUB / PDF / TXT（Web + Windows Electron + Android Capacitor）",
   "type": "module",
