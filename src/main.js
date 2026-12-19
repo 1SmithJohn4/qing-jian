@@ -817,7 +817,6 @@ function buildCurlLeaf(snap, direction) {
   frontWrap.appendChild(snap.makeContent(false));
   const frontShade = document.createElement('div');
   frontShade.className = 'curl-front-shade';
-  frontWrap.appendChild(frontShade);
   const shadow = document.createElement('div');
   shadow.className = 'curl-shadow';
   const backWrap = document.createElement('div');
@@ -830,9 +829,8 @@ function buildCurlLeaf(snap, direction) {
   backClip.appendChild(backInner);
   const backShade = document.createElement('div');
   backShade.className = 'curl-back-shade';
-  backClip.appendChild(backShade);
   backWrap.appendChild(backClip);
-  leaf.append(frontWrap, shadow, backWrap);
+  leaf.append(frontWrap, frontShade, shadow, backWrap, backShade);
   const W = snap.rect.width;
   const H = snap.rect.height;
   const poly = (pts) => pts.length
@@ -845,15 +843,13 @@ function buildCurlLeaf(snap, direction) {
     const [a, b, c, d, e, f] = g.matrix;
     backInner.style.transform = `matrix(${a},${b},${c},${d},${e},${f})`;
     const strength = flipShadeOpacity(progress);
-    backShade.style.background =
-      `linear-gradient(${g.shadeAngle.toFixed(1)}deg,` +
-      `rgba(38,30,20,${(0.34 * strength).toFixed(3)}) 0%,` +
-      `rgba(255,252,244,${(0.20 * strength).toFixed(3)}) 42%,` +
-      `rgba(38,30,20,${(0.22 * strength).toFixed(3)}) 78%,` +
-      `rgba(38,30,20,${(0.30 * strength).toFixed(3)}) 100%)`;
-    frontShade.style.background =
-      `linear-gradient(${g.shadeAngle.toFixed(1)}deg,` +
-      `transparent 55%,rgba(38,30,20,${(0.16 * strength).toFixed(3)}) 100%)`;
+    // v0.6.2：明暗改预绘条带，每帧只动 transform/opacity，不再整页重绘渐变
+    const stripTransform =
+      `translate(${g.foldMid.x}px,${g.foldMid.y}px) rotate(${(g.foldAngle - 90).toFixed(1)}deg) translate(-50%,-50%)`;
+    frontShade.style.transform = stripTransform;
+    frontShade.style.opacity = String(strength);
+    backShade.style.transform = stripTransform;
+    backShade.style.opacity = String(strength * (progress > 0.85 ? Math.max(0, (1 - progress) / 0.15) : 1));
     shadow.style.transform =
       `translate(${g.foldMid.x}px,${g.foldMid.y}px) rotate(${(g.foldAngle - 90).toFixed(1)}deg) translate(-50%,-50%)`;
     shadow.style.opacity = String(strength);

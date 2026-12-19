@@ -948,3 +948,22 @@ body[data-theme="dark"] .curl-back-clip { background: var(--paper-noise), var(--
   will-change: transform, opacity;
 }
 .curl-front, .curl-back-clip { contain: strict; }
+
+/* v0.6.2：卷页明暗预绘条带（静态渐变，逐帧只 transform/opacity） */
+.curl-front-shade, .curl-back-shade {
+  position: absolute; left: 0; top: 0; height: 220%;
+  transform-origin: 0 0; pointer-events: none; opacity: 0;
+  will-change: transform, opacity;
+}
+.curl-front-shade {
+  width: 150px;
+  background: linear-gradient(90deg, transparent 30%,
+    rgba(38,30,20,.10) 72%, rgba(38,30,20,.20) 100%);
+}
+.curl-back-shade {
+  width: 240px;
+  background: linear-gradient(90deg,
+    rgba(38,30,20,.30) 0%, rgba(255,252,244,.16) 42%,
+    rgba(38,30,20,.18) 78%, rgba(38,30,20,.26) 100%);
+}
+.curl-front, .curl-back-wrap { transform: translateZ(0); }
