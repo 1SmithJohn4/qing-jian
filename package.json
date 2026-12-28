@@ -2,7 +2,8 @@
   "name": "qing-jian",
   "version": "0.7.0",
   "private": true,
-  "description": "青简——水墨风格小说阅读器，支持 EPUB / PDF / TXT（Web + Windows Electron + Android Capacitor）",
+  "license": "GPL-3.0-only",
+  "description": "青简——暖白纸感与液态玻璃结合的轻量开源小说阅读器，支持 EPUB / PDF / TXT（Web + Windows + Android）",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
