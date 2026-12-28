@@ -1,6 +1,15 @@
 // 全文搜索纯逻辑（TXT/EPUB/PDF 共用，可单元测试）
 
-export const SEARCH_RESULT_LIMIT = 500;
+export const SEARCH_RESULT_LIMIT = 50000;
+export const SEARCH_PAGE_SIZE = 50;
+
+/** 计算分页渲染后的目标条数：每次增量加载 pageSize 条，不超过 total */
+export function nextSearchRenderCount(currentCount, totalCount, pageSize = SEARCH_PAGE_SIZE) {
+  const total = Math.max(0, Math.floor(Number(totalCount)) || 0);
+  const size = Math.max(1, Math.floor(Number(pageSize)) || SEARCH_PAGE_SIZE);
+  const cur = Math.max(0, Math.floor(Number(currentCount)) || 0);
+  return Math.min(total, cur + size);
+}
 
 /**
  * 在一段文本中查找全部命中。

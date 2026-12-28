@@ -283,7 +283,8 @@ async function makeStyledEpub() {
 
 /* ---- 全文搜索（v0.3） ---- */
 console.log('全文搜索:');
-const { findMatches, searchUnits, joinPdfTextItems, itemsForMatch, makeExcerpt } = await import('../src/search.js');
+const { findMatches, searchUnits, joinPdfTextItems, itemsForMatch, makeExcerpt,
+  SEARCH_RESULT_LIMIT, SEARCH_PAGE_SIZE, nextSearchRenderCount } = await import('../src/search.js');
 {
   const text = '灯塔亮了。他望着灯塔，心里想起 Light 与 light。';
   const all = findMatches(text, '灯塔');
@@ -293,7 +294,13 @@ const { findMatches, searchUnits, joinPdfTextItems, itemsForMatch, makeExcerpt }
   assert.strictEqual(findMatches(text, 'light', { caseSensitive: true }).length, 1);
   assert.strictEqual(findMatches(text, '').length, 0);
   assert.strictEqual(findMatches('啊'.repeat(100), '啊', { limit: 5 }).length, 5);
-  ok('findMatches：上下文片段、大小写选项、上限');
+  assert.ok(SEARCH_RESULT_LIMIT >= 10000);
+  assert.strictEqual(SEARCH_PAGE_SIZE, 50);
+  assert.strictEqual(nextSearchRenderCount(0, 120), 50);
+  assert.strictEqual(nextSearchRenderCount(50, 120), 100);
+  assert.strictEqual(nextSearchRenderCount(100, 120), 120);
+  assert.strictEqual(nextSearchRenderCount(120, 120), 120);
+  ok('findMatches：上下文片段、大小写选项、上限与分页加载计算');
 }
 {
   const units = [

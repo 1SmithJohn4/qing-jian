@@ -34,7 +34,7 @@
           <div class="brand-text">
             <h1>
               <span class="brand-title">青简</span>
-              <span class="version-tag">1.0.0</span>
+              <span class="version-tag">1.0.1</span>
             </h1>
             <p class="brand-sub">静心阅读 · EPUB / PDF / TXT</p>
           </div>
@@ -67,21 +67,16 @@
 
     <!-- 阅读器 -->
     <section id="reader-view" hidden>
-      <!-- 悬浮液态玻璃顶栏（仅悬浮导航与按钮使用玻璃材质） -->
+      <!-- 悬浮液态玻璃顶栏（精简为返回与书名，操作按钮统一移至底部） -->
       <header class="reader-header liquid-glass">
         <button id="back-btn" class="icon-btn" type="button" title="返回书架">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M10 3.5L5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M11.2 4L6.2 9l5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
           <span class="btn-label">书架</span>
         </button>
         <div id="reader-title" class="reader-title"></div>
-        <div class="header-actions">
-          <button id="search-btn" class="icon-btn" type="button" title="全文搜索（Ctrl/Cmd+F）">搜索</button>
-          <button id="bookmark-btn" class="icon-btn" type="button" title="添加书签（Ctrl/Cmd+D）">书签</button>
-          <button id="toc-btn" class="icon-btn" type="button" title="目录与书签">目录</button>
-          <button id="settings-btn" class="icon-btn" type="button" title="阅读设置">设置</button>
-        </div>
+        <div class="header-spacer" aria-hidden="true"></div>
       </header>
 
       <!-- 内容区：纯暖白纸面，绝不使用玻璃材质 -->
@@ -100,27 +95,63 @@
       <div id="page-indicator" class="page-indicator liquid-glass" aria-hidden="true" hidden></div>
       <div id="tap-hint" class="tap-hint liquid-glass" hidden>左侧上一页 · 右侧下一页 · 中间显隐工具栏</div>
 
-      <!-- 悬浮液态玻璃底栏 -->
-      <footer class="reader-footer liquid-glass">
-        <button id="prev-btn" class="nav-btn" type="button">← 上一章</button>
-        <span id="reader-progress" class="reader-progress"></span>
-        <button id="next-btn" class="nav-btn" type="button">下一章 →</button>
-      </footer>
+      <!-- 悬浮液态玻璃底部操作坞（参照番茄小说两段式布局：进度条 + 四宫格操作） -->
+      <footer class="reader-dock liquid-glass">
+        <div class="reader-footer" id="chapter-bar">
+          <div id="reader-progress" class="reader-progress"></div>
+          <div class="chapter-nav-row">
+            <button id="prev-btn" class="nav-btn" type="button">上一章</button>
+            <input id="chapter-slider" class="chapter-slider" type="range" min="1" max="1" step="1" value="1" aria-label="章节进度" />
+            <button id="next-btn" class="nav-btn" type="button">下一章</button>
+          </div>
+        </div>
 
-      <div id="pdf-bar" class="pdf-bar liquid-glass" hidden>
-        <button id="pdf-prev" class="nav-btn" type="button">← 上一页</button>
-        <label class="pdf-page-label">
-          <span>第</span>
-          <input id="pdf-page-input" type="number" min="1" aria-label="当前页码" />
-          <span>/ <span id="pdf-total"></span> 页</span>
-        </label>
-        <button id="pdf-next" class="nav-btn" type="button">下一页 →</button>
-        <span class="pdf-zoom">
-          <button id="pdf-zoom-out" class="icon-btn" type="button" title="缩小">−</button>
-          <span id="pdf-zoom-label">100%</span>
-          <button id="pdf-zoom-in" class="icon-btn" type="button" title="放大">+</button>
-        </span>
-      </div>
+        <div id="pdf-bar" class="pdf-bar" hidden>
+          <button id="pdf-prev" class="nav-btn" type="button">上一页</button>
+          <label class="pdf-page-label">
+            <span>第</span>
+            <input id="pdf-page-input" type="number" min="1" aria-label="当前页码" />
+            <span>/ <span id="pdf-total"></span> 页</span>
+          </label>
+          <button id="pdf-next" class="nav-btn" type="button">下一页</button>
+          <span class="pdf-zoom">
+            <button id="pdf-zoom-out" class="icon-btn" type="button" title="缩小">−</button>
+            <span id="pdf-zoom-label">100%</span>
+            <button id="pdf-zoom-in" class="icon-btn" type="button" title="放大">+</button>
+          </span>
+        </div>
+
+        <div class="dock-divider" aria-hidden="true"></div>
+
+        <nav class="dock-actions" aria-label="阅读工具">
+          <button id="toc-btn" class="dock-btn" type="button" title="目录与书签">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+            </svg>
+            <span>目录</span>
+          </button>
+          <button id="bookmark-btn" class="dock-btn" type="button" title="添加书签（Ctrl/Cmd+D）">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M6.5 4.5h11a1 1 0 0 1 1 1v14l-6.5-3.8L5.5 19.5v-14a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+            </svg>
+            <span>书签</span>
+          </button>
+          <button id="search-btn" class="dock-btn" type="button" title="全文搜索（Ctrl/Cmd+F）">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.75"/>
+              <path d="M16 16l4 4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+            </svg>
+            <span>搜索</span>
+          </button>
+          <button id="settings-btn" class="dock-btn" type="button" title="阅读设置">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" stroke="currentColor" stroke-width="1.75"/>
+              <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+            </svg>
+            <span>设置</span>
+          </button>
+        </nav>
+      </footer>
     </section>
 
     <!-- 目录 / 书签抽屉 -->
@@ -185,14 +216,13 @@
           <div class="font-size-control">
             <div class="font-size-head">
               <span class="setting-label">字号</span>
-              <span class="font-size-value"><span id="font-size-value">18</span><small> px</small></span>
             </div>
             <div class="font-size-row">
               <button id="font-size-dec" class="font-step-btn" type="button" title="减小字号" aria-label="减小字号">A−</button>
               <div class="font-size-slider-wrap">
                 <input id="font-size" type="range" min="14" max="32" step="1" list="font-size-ticks" aria-label="字号滑杆" />
                 <datalist id="font-size-ticks">
-                  <option value="14"></option><option value="18"></option><option value="22"></option>
+                  <option value="14"></option><option value="20"></option>
                   <option value="26"></option><option value="32"></option>
                 </datalist>
                 <div class="font-size-scale"><span>14</span><span>20</span><span>26</span><span>32</span></div>
@@ -205,11 +235,6 @@
           <label class="setting-range">
             <span class="setting-range-head"><span>行距</span><span id="line-height-label" class="mono-val"></span></span>
             <input id="line-height" type="range" min="1.4" max="2.4" step="0.1" />
-          </label>
-
-          <label class="setting-range">
-            <span class="setting-range-head"><span>页宽</span><span id="page-width-label" class="mono-val"></span></span>
-            <input id="page-width" type="range" min="480" max="960" step="40" />
           </label>
 
           <label class="setting-group">
@@ -226,8 +251,6 @@
             <input id="epub-book-styles" type="checkbox" checked />
             <span>使用 EPUB 书内排版样式<small>开启后保留书籍自带 CSS（字号滑杆仍可整体缩放）；关闭则统一排版</small></span>
           </label>
-
-          <p class="settings-note">设置自动保存。正文按窗口自动分页，点左侧上一页、右侧下一页、中间显隐工具栏；亦支持滑动、滚轮与 ← → 键。Ctrl/Cmd+F 搜索，Ctrl/Cmd+D 书签。</p>
         </div>
       </aside>
     </div>

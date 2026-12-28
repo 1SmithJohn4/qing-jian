@@ -5,7 +5,7 @@ import * as db from './db.js';
 import { clampFontSize, stepFontSize, clickZone, isDragDistance, FONT_SIZE_MIN, FONT_SIZE_MAX,
   pageCountFromScrollWidth, clampPage, pageForX, turnPageTarget, pageForOffset,
   ratioToOffset, offsetToRatio, migrateProgress, swipeDirection } from './paging.js';
-import { searchUnits, findMatches, joinPdfTextItems, itemsForMatch, makeExcerpt, SEARCH_RESULT_LIMIT } from './search.js';
+import { searchUnits, findMatches, joinPdfTextItems, itemsForMatch, makeExcerpt, SEARCH_RESULT_LIMIT, SEARCH_PAGE_SIZE, nextSearchRenderCount } from './search.js';
 import { SAMPLE_TITLE, SAMPLE_TEXT } from './sample.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,6 +14,7 @@ const els = {
   fileInput: $('file-input'), scroll: $('reader-scroll'), content: $('reader-content'),
   pdfWrap: $('pdf-wrap'), pdfCanvas: $('pdf-canvas'), pdfBar: $('pdf-bar'), pdfTextLayer: $('pdf-text-layer'),
   title: $('reader-title'), progress: $('reader-progress'),
+  chapterBar: $('chapter-bar'), chapterSlider: $('chapter-slider'),
   prev: $('prev-btn'), next: $('next-btn'),
   tocOverlay: $('toc-overlay'), tocList: $('toc-list'), bookmarkList: $('bookmark-list'),
   settingsOverlay: $('settings-overlay'), searchOverlay: $('search-overlay'),
@@ -33,26 +34,25 @@ const FONT_STACKS = {
   kai: '"Kaiti SC","KaiTi","STKaiti","楷体","Noto Serif SC",serif',
   system: '-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif',
 };
+const DEFAULT_PAGE_WIDTH = 720;
 const settings = Object.assign(
-  { theme: 'light', fontSize: 18, lineHeight: 1.9, pageWidth: 720, font: 'serif', epubBookStyles: true },
+  { theme: 'light', fontSize: 18, lineHeight: 1.9, font: 'serif', epubBookStyles: true },
   JSON.parse(localStorage.getItem('novel-reader-settings') || '{}'),
 );
 function applySettings() {
   settings.fontSize = clampFontSize(settings.fontSize);
   document.body.dataset.theme = settings.theme;
+  window.AndroidTheme?.setDark(settings.theme === 'dark');
   const r = document.documentElement.style;
   r.setProperty('--font-size', settings.fontSize + 'px');
   r.setProperty('--line-height', settings.lineHeight);
-  r.setProperty('--page-width', settings.pageWidth + 'px');
+  r.setProperty('--page-width', DEFAULT_PAGE_WIDTH + 'px');
   r.setProperty('--reader-font', FONT_STACKS[settings.font] || FONT_STACKS.serif);
   localStorage.setItem('novel-reader-settings', JSON.stringify(settings));
   $('font-size').value = settings.fontSize;
   $('line-height').value = settings.lineHeight;
-  $('page-width').value = settings.pageWidth;
   $('font-family').value = settings.font;
   $('epub-book-styles').checked = settings.epubBookStyles !== false;
-  // 字号直观显示：设置面板内数值、A−/A＋ 边界状态、实时预览（字号+字体+行距）
-  $('font-size-value').textContent = settings.fontSize;
   $('font-size-dec').disabled = settings.fontSize <= FONT_SIZE_MIN;
   $('font-size-inc').disabled = settings.fontSize >= FONT_SIZE_MAX;
   const preview = $('font-size-preview');
@@ -60,10 +60,9 @@ function applySettings() {
   preview.style.lineHeight = settings.lineHeight;
   preview.style.fontFamily = FONT_STACKS[settings.font] || FONT_STACKS.serif;
   $('line-height-label').textContent = Number(settings.lineHeight).toFixed(1);
-  $('page-width-label').textContent = settings.pageWidth + 'px';
   document.querySelectorAll('.theme-btn').forEach((b) => b.classList.toggle('active', b.dataset.theme === settings.theme));
-  // 字号/行距/页宽/字体/主题变化后按新窗口排版重新分页，锚点保持当前页首字
-  const layoutKey = [settings.fontSize, settings.lineHeight, settings.pageWidth, settings.font, settings.theme].join('|');
+  // 字号/行距/字体/主题变化后按新窗口排版重新分页，锚点保持当前页首字
+  const layoutKey = [settings.fontSize, settings.lineHeight, settings.font, settings.theme].join('|');
   const layoutChanged = prevLayoutKey !== null && layoutKey !== prevLayoutKey;
   prevLayoutKey = layoutKey;
   if (layoutChanged && current) scheduleRepaginate(180);
@@ -260,7 +259,7 @@ async function openBook(book) {
     showTapHint();
     const isPdf = book.format === 'pdf';
     els.pdfBar.hidden = !isPdf;
-    document.querySelector('.reader-footer').hidden = isPdf;
+    els.chapterBar.hidden = isPdf;
     els.pdfWrap.hidden = !isPdf;
     els.content.hidden = isPdf;
     els.pageIndicator.hidden = false;
@@ -593,7 +592,7 @@ async function showPdfPage(page) {
   const wrapCs = getComputedStyle(els.pdfWrap);
   const availW = els.pdfWrap.clientWidth - (parseFloat(wrapCs.paddingLeft) || 0) - (parseFloat(wrapCs.paddingRight) || 0);
   const availH = els.pdfWrap.clientHeight - (parseFloat(wrapCs.paddingTop) || 0) - (parseFloat(wrapCs.paddingBottom) || 0);
-  const fitWidth = Math.min(availW, settings.pageWidth + 160);
+  const fitWidth = Math.min(availW, DEFAULT_PAGE_WIDTH + 160);
   await current.pdfMod.renderPdfPage(current.pdf.doc, page, els.pdfCanvas, fitWidth, current.zoom, els.pdfTextLayer, availH);
   if (token !== current.renderToken) return;
   els.pdfWrap.scrollTop = 0;
@@ -624,7 +623,7 @@ function currentPercent() {
   return Math.min(100, ((current.chapterIndex + chapterRatio()) / Math.max(1, totalChapters())) * 100);
 }
 
-/** 页码指示（底部留白区常显）+ 底栏进度文案 */
+/** 页码指示（底部留白区常显）+ 底栏进度文案 + 章节进度滑杆 */
 function updatePageUI() {
   if (!current) return;
   const pct = Math.round(currentPercent());
@@ -632,8 +631,13 @@ function updatePageUI() {
     els.progress.textContent = `第 ${current.page} / ${current.pdf.numPages} 页 · ${pct}%`;
     els.pageIndicator.textContent = `第 ${current.page} / ${current.pdf.numPages} 页`;
   } else {
-    els.progress.textContent = `${currentChapterTitle()} · 第 ${current.chapterIndex + 1}/${totalChapters()} 章 · 本章第 ${current.pageIndex + 1}/${current.pageCount} 页 · ${pct}%`;
-    els.pageIndicator.textContent = `本章第 ${current.pageIndex + 1}/${current.pageCount} 页 · ${pct}%`;
+    const total = Math.max(1, totalChapters());
+    els.progress.textContent = `${currentChapterTitle()} · ${current.pageIndex + 1}/${current.pageCount} 页 · ${pct}%`;
+    els.pageIndicator.textContent = `${current.pageIndex + 1}/${current.pageCount} 页 · ${pct}%`;
+    els.chapterSlider.min = '1';
+    els.chapterSlider.max = String(total);
+    els.chapterSlider.value = String(Math.min(total, current.chapterIndex + 1));
+    els.chapterSlider.disabled = total <= 1;
   }
 }
 function updateProgressLabel() { updatePageUI(); }
@@ -842,13 +846,17 @@ async function renderBookmarks() {
   }
 }
 
-/* ---------------- 全文搜索 ---------------- */
-const searchState = { query: '', caseSensitive: false, results: [], active: -1, token: 0, truncated: false };
+/* ---------------- 全文搜索（分页增量渲染，支持上万条结果不卡顿） ---------------- */
+const searchState = {
+  query: '', caseSensitive: false, results: [], active: -1,
+  token: 0, truncated: false, renderedCount: 0,
+};
 
 function resetSearch() {
   searchState.query = '';
   searchState.results = [];
   searchState.active = -1;
+  searchState.renderedCount = 0;
   searchState.token++;
   searchState.truncated = false;
   $('search-input').value = '';
@@ -901,6 +909,75 @@ function buildSearchUnits() {
   }));
 }
 
+function createSearchResultEl(r, i) {
+  const item = document.createElement('div');
+  item.className = 'search-result' + (i === searchState.active ? ' active' : '');
+  item.dataset.idx = String(i);
+  item.innerHTML = `<div class="search-result-label"></div><div class="search-result-snippet"></div>`;
+  item.querySelector('.search-result-label').textContent = r.unitLabel;
+  const snip = item.querySelector('.search-result-snippet');
+  snip.append(document.createTextNode(r.before));
+  const mark = document.createElement('mark');
+  mark.textContent = r.match;
+  snip.append(mark, document.createTextNode(r.after));
+  item.addEventListener('click', () => gotoSearchResult(i));
+  return item;
+}
+
+function updateSearchLoadMoreBtn() {
+  const box = $('search-results');
+  const existing = box.querySelector('.search-load-more');
+  const remaining = searchState.results.length - searchState.renderedCount;
+  if (remaining <= 0) {
+    existing?.remove();
+    return;
+  }
+  const btn = existing || document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'search-load-more';
+  const nextBatch = Math.min(SEARCH_PAGE_SIZE, remaining);
+  btn.textContent = `加载更多 ${nextBatch} 条（已显示 ${searchState.renderedCount} / ${searchState.results.length}）`;
+  if (!existing) {
+    btn.addEventListener('click', () => {
+      appendSearchResults(nextSearchRenderCount(searchState.renderedCount, searchState.results.length));
+    });
+    box.appendChild(btn);
+  }
+}
+
+function appendSearchResults(targetCount) {
+  const box = $('search-results');
+  const end = Math.min(searchState.results.length, targetCount);
+  if (end <= searchState.renderedCount) {
+    updateSearchLoadMoreBtn();
+    return;
+  }
+  const loadMoreBtn = box.querySelector('.search-load-more');
+  const frag = document.createDocumentFragment();
+  for (let i = searchState.renderedCount; i < end; i++) {
+    frag.appendChild(createSearchResultEl(searchState.results[i], i));
+  }
+  if (loadMoreBtn) box.insertBefore(frag, loadMoreBtn);
+  else box.appendChild(frag);
+  searchState.renderedCount = end;
+  updateSearchLoadMoreBtn();
+}
+
+function syncSearchActiveEl(prevIdx, nextIdx) {
+  const box = $('search-results');
+  if (prevIdx >= 0) {
+    box.querySelector(`.search-result[data-idx="${prevIdx}"]`)?.classList.remove('active');
+  }
+  if (nextIdx >= 0) {
+    const el = box.querySelector(`.search-result[data-idx="${nextIdx}"]`);
+    if (el) {
+      el.classList.add('active');
+      el.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  updateSearchNav();
+}
+
 async function runSearch() {
   if (!current) return;
   const query = $('search-input').value.trim();
@@ -910,6 +987,7 @@ async function runSearch() {
   searchState.caseSensitive = $('search-case').checked;
   searchState.results = [];
   searchState.active = -1;
+  searchState.renderedCount = 0;
   $('search-results').innerHTML = '';
   updateSearchNav();
   const units = buildSearchUnits();
@@ -928,7 +1006,7 @@ async function runSearch() {
   searchState.truncated = truncated;
   renderSearchResults();
   $('search-status').textContent = results.length
-    ? `找到 ${results.length} 处${truncated ? `（已达上限 ${SEARCH_RESULT_LIMIT} 处，请缩小关键词）` : ''}，点击结果跳转，高亮会保留`
+    ? `找到 ${results.length} 处${truncated ? `（已达安全上限 ${SEARCH_RESULT_LIMIT} 处）` : ''}`
     : '没有找到匹配内容（扫描版 PDF 无文本层，无法搜索）';
   if (results.length) gotoSearchResult(0, { keepPanel: true });
 }
@@ -936,30 +1014,24 @@ async function runSearch() {
 function renderSearchResults() {
   const box = $('search-results');
   box.innerHTML = '';
-  searchState.results.forEach((r, i) => {
-    const item = document.createElement('div');
-    item.className = 'search-result' + (i === searchState.active ? ' active' : '');
-    item.innerHTML = `<div class="search-result-label"></div><div class="search-result-snippet"></div>`;
-    item.querySelector('.search-result-label').textContent = r.unitLabel;
-    const snip = item.querySelector('.search-result-snippet');
-    snip.append(document.createTextNode(r.before));
-    const mark = document.createElement('mark');
-    mark.textContent = r.match;
-    snip.append(mark, document.createTextNode(r.after));
-    item.addEventListener('click', () => gotoSearchResult(i));
-    box.appendChild(item);
-  });
+  searchState.renderedCount = 0;
+  appendSearchResults(nextSearchRenderCount(0, searchState.results.length));
   updateSearchNav();
 }
 
 async function gotoSearchResult(i, { keepPanel = false } = {}) {
   const n = searchState.results.length;
   if (!n || !current) return;
-  searchState.active = ((i % n) + n) % n;
-  const r = searchState.results[searchState.active];
-  renderSearchResults();
-  const activeEl = $('search-results').children[searchState.active];
-  if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+  const prevIdx = searchState.active;
+  const nextIdx = ((i % n) + n) % n;
+  searchState.active = nextIdx;
+  const r = searchState.results[nextIdx];
+  // 跳转目标超出当前已渲染分页时自动展开至目标所在页，无需重绘整个列表
+  if (nextIdx >= searchState.renderedCount) {
+    const targetPageEnd = Math.ceil((nextIdx + 1) / SEARCH_PAGE_SIZE) * SEARCH_PAGE_SIZE;
+    appendSearchResults(targetPageEnd);
+  }
+  syncSearchActiveEl(prevIdx, nextIdx);
   // 窄屏时关掉面板才能看到正文；宽屏保留面板方便连续跳转
   if (!keepPanel && window.innerWidth < 760) els.searchOverlay.hidden = true;
   if (current.book.format === 'pdf') {
@@ -1042,9 +1114,9 @@ function clearSearchHighlights() {
   clearDomHighlights();
   if (current && current.book.format !== 'pdf') layoutPages({ anchorOffset: current.anchorOffset || 0 });
   els.pdfTextLayer.querySelectorAll('span.search-hit').forEach((s) => s.classList.remove('search-hit', 'search-hit-current'));
+  const prevIdx = searchState.active;
   searchState.active = -1;
-  updateSearchNav();
-  renderSearchResults();
+  syncSearchActiveEl(prevIdx, -1);
   $('search-status').textContent = '高亮已清除';
 }
 
@@ -1054,6 +1126,17 @@ els.fileInput.addEventListener('change', () => { importFiles(els.fileInput.files
 $('back-btn').addEventListener('click', closeBook);
 els.prev.addEventListener('click', () => showChapter(current.chapterIndex - 1));
 els.next.addEventListener('click', () => showChapter(current.chapterIndex + 1));
+els.chapterSlider.addEventListener('input', () => {
+  if (!current || current.book.format === 'pdf') return;
+  const idx = Math.max(0, Math.min(totalChapters() - 1, Number(els.chapterSlider.value) - 1));
+  const title = current.book.format === 'txt' ? current.chapters[idx]?.title : current.epub?.spine[idx]?.title;
+  els.progress.textContent = `${title || `第 ${idx + 1} 章`} · 第 ${idx + 1}/${totalChapters()} 章`;
+});
+els.chapterSlider.addEventListener('change', () => {
+  if (!current || current.book.format === 'pdf') return;
+  const idx = Math.max(0, Math.min(totalChapters() - 1, Number(els.chapterSlider.value) - 1));
+  showChapter(idx);
+});
 $('toc-btn').addEventListener('click', () => { els.tocOverlay.hidden = false; renderTocActive(); if (!els.bookmarkList.hidden) renderBookmarks(); });
 $('toc-close').addEventListener('click', () => { els.tocOverlay.hidden = true; });
 els.tocOverlay.addEventListener('click', (e) => { if (e.target === els.tocOverlay) els.tocOverlay.hidden = true; });
@@ -1087,7 +1170,6 @@ $('font-size').addEventListener('input', (e) => setFontSize(e.target.value));
 $('font-size-dec').addEventListener('click', () => setFontSize(stepFontSize(settings.fontSize, -1)));
 $('font-size-inc').addEventListener('click', () => setFontSize(stepFontSize(settings.fontSize, +1)));
 $('line-height').addEventListener('input', (e) => { settings.lineHeight = Number(e.target.value); applySettings(); });
-$('page-width').addEventListener('input', (e) => { settings.pageWidth = Number(e.target.value); applySettings(); });
 $('font-family').addEventListener('change', (e) => { settings.font = e.target.value; applySettings(); });
 $('epub-book-styles').addEventListener('change', async (e) => {
   settings.epubBookStyles = e.target.checked;
