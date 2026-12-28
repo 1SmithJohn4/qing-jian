@@ -1,7 +1,7 @@
 name: 打包青简 (Windows + Android)
 
 # 手动触发：在 GitHub 仓库 Actions 页点 "Run workflow"
-# 也可以推送版本标签（如 v1.0.0 或 1.0.0）自动触发
+# 也可以推送版本标签（如 v1.0.0 或 1.0.0）自动触发并发布附件到 Release 页面
 on:
   workflow_dispatch:
   push:
@@ -10,7 +10,7 @@ on:
       - "[0-9]*.[0-9]*.[0-9]*"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   windows:
@@ -108,3 +108,34 @@ jobs:
           path: artifacts/*.apk
           if-no-files-found: error
           retention-days: 30
+
+  publish-release:
+    name: 发布附件到 Release
+    needs: [windows, android]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载 Windows 产物
+        uses: actions/download-artifact@v4
+        with:
+          name: qing-jian-windows
+          path: release-assets
+
+      - name: 下载 Android 产物
+        uses: actions/download-artifact@v4
+        with:
+          name: qing-jian-android
+          path: release-assets
+
+      - name: 查看待发布资产
+        run: ls -lh release-assets/
+
+      - name: 上传 .apk 和 .exe 到 GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "青简 $TAG" --generate-notes
+          fi
+          gh release upload "$TAG" release-assets/* --clobber
