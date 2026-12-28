@@ -4,9 +4,7 @@ import { parseEpub, renderEpubChapter, epubCoverBlob, epubResourceBlob, epubChap
 import * as db from './db.js';
 import { clampFontSize, stepFontSize, clickZone, isDragDistance, FONT_SIZE_MIN, FONT_SIZE_MAX,
   pageCountFromScrollWidth, clampPage, pageForX, turnPageTarget, pageForOffset,
-  ratioToOffset, offsetToRatio, migrateProgress, swipeDirection,
-  flipPlan, flipShadeOpacity, flipRequestDecision,
-  normalizeFlipSpeed, flipDurationMs, FLIP_STRIPS, flipStripAngles, curlGeometry } from './paging.js';
+  ratioToOffset, offsetToRatio, migrateProgress, swipeDirection } from './paging.js';
 import { searchUnits, findMatches, joinPdfTextItems, itemsForMatch, makeExcerpt, SEARCH_RESULT_LIMIT } from './search.js';
 import { SAMPLE_TITLE, SAMPLE_TEXT } from './sample.js';
 
@@ -30,13 +28,13 @@ document.head.appendChild(bookStyleEl);
 let prevLayoutKey = null;
 let repaginateTimer = null;
 const FONT_STACKS = {
-  serif: '"Noto Serif SC","Songti SC","STSong","SimSun",serif',
-  sans: '"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif',
-  kai: '"Kaiti SC","KaiTi","STKaiti","楷体",serif',
-  system: '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
+  serif: '"Source Serif 4","Noto Serif SC","Songti SC","STSong",Georgia,serif',
+  sans: '"Inter",-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif',
+  kai: '"Kaiti SC","KaiTi","STKaiti","楷体","Noto Serif SC",serif',
+  system: '-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif',
 };
 const settings = Object.assign(
-  { theme: 'light', fontSize: 18, lineHeight: 1.9, pageWidth: 720, font: 'serif', epubBookStyles: true, flipAnimation: true, flipSpeed: 'gentle' },
+  { theme: 'light', fontSize: 18, lineHeight: 1.9, pageWidth: 720, font: 'serif', epubBookStyles: true },
   JSON.parse(localStorage.getItem('novel-reader-settings') || '{}'),
 );
 function applySettings() {
@@ -53,14 +51,7 @@ function applySettings() {
   $('page-width').value = settings.pageWidth;
   $('font-family').value = settings.font;
   $('epub-book-styles').checked = settings.epubBookStyles !== false;
-  $('flip-animation').checked = settings.flipAnimation !== false;
-  settings.flipSpeed = normalizeFlipSpeed(settings.flipSpeed); // 旧设置无此项/损坏值 → 舒缓
-  document.querySelectorAll('.flip-speed-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.flipSpeed === settings.flipSpeed);
-    b.disabled = settings.flipAnimation === false;
-  });
-  $('flip-speed-row').classList.toggle('disabled', settings.flipAnimation === false);
-  // 字号直观显示：设置面板内大数值、A−/A＋ 边界状态、实时预览（字号+字体+行距）；工具栏按钮只显示「设置」
+  // 字号直观显示：设置面板内数值、A−/A＋ 边界状态、实时预览（字号+字体+行距）
   $('font-size-value').textContent = settings.fontSize;
   $('font-size-dec').disabled = settings.fontSize <= FONT_SIZE_MIN;
   $('font-size-inc').disabled = settings.fontSize >= FONT_SIZE_MAX;
@@ -173,28 +164,31 @@ async function renderShelf() {
   const books = await db.listBooks();
   els.grid.innerHTML = '';
   els.empty.hidden = books.length > 0;
+  const countEl = $('shelf-count');
+  if (countEl) countEl.textContent = books.length ? `${books.length} 卷藏书` : '0 卷';
   for (const book of books) {
     const card = document.createElement('div');
     card.className = 'book-card';
     const pct = Math.round(book.progress?.percent || 0);
-    const unitLabel = book.format === 'pdf' ? `共 ${book.totalUnits} 页` : `共 ${book.totalUnits} 章`;
+    const unitLabel = book.format === 'pdf' ? `${book.totalUnits} 页` : `${book.totalUnits} 章`;
     card.innerHTML = `
-      <div class="book-cover${book.cover ? ' has-cover' : ''}">${book.cover ? `<img alt="封面" src="${book.cover}">` : `<span class="cover-title"></span><span class="cover-format">${escapeHtml(book.format.toUpperCase())}</span>`}</div>
+      <div class="book-cover${book.cover ? ' has-cover' : ''}">${book.cover ? `<img alt="封面" src="${book.cover}">` : `<span class="cover-title"></span>`}</div>
       <div class="book-meta">
         <div class="book-title"></div>
         <div class="book-author"></div>
         <div class="progress-bar"><div style="width:${pct}%"></div></div>
         <div class="book-tags">
           <span class="format-badge">${book.format.toUpperCase()}</span>
+          <span class="tag-sep">·</span>
           <span class="tag-unit">${unitLabel}</span>
-          <span class="tag-status">${pct <= 0 ? '未开始' : pct >= 100 ? '已读完' : `已读 ${pct}%`}</span>
+          <span class="tag-status">${pct <= 0 ? '未读' : pct >= 100 ? '已读完' : `${pct}%`}</span>
         </div>
       </div>
-      <button class="book-delete" title="删除" aria-label="删除">✕</button>`;
+      <button class="book-delete" type="button" title="删除" aria-label="删除">✕</button>`;
     card.querySelector('.book-title').textContent = book.title;
     const coverTitle = card.querySelector('.cover-title');
     if (coverTitle) coverTitle.textContent = book.title;
-    card.querySelector('.book-author').textContent = book.author || '';
+    card.querySelector('.book-author').textContent = book.author || '佚名';
     card.addEventListener('click', () => openBook(book));
     card.querySelector('.book-delete').addEventListener('click', async (e) => {
       e.stopPropagation();
@@ -285,7 +279,6 @@ async function openBook(book) {
 }
 
 function closeBook() {
-  if (flipState) { const st = flipState; flipState = null; st.pending.length = 0; st.finish(); }
   saveProgress();
   if (current?.pdf) current.pdf.destroy();
   if (current) for (const url of current.imageUrls.values()) URL.revokeObjectURL(url);
@@ -430,7 +423,6 @@ function contentPadding() {
  */
 function layoutPages({ anchorOffset = null, anchorRatio = null, atEnd = false, fragment = '' } = {}) {
   if (!current || current.book.format === 'pdf') return;
-  if (flipState?.phase === 'animating') flipState.finish(); // 窗口/排版变化：活页尺寸失效，立即落页
   if (current.fixedViewport) {
     current.pageCount = 1;
     current.pageIndex = 0;
@@ -681,315 +673,32 @@ function showTapHint() {
 
 let chapterTurning = false;
 
-/* ---------------- 仿真翻页（v0.5，v0.5.1 放慢柔化）：活页绕书脊 3D 翻转 ----------------
- * 下一页：克隆当前页为活页覆盖，底层先切到目标页（页内/跨章/PDF 均可），
- *         活页绕左边缘（书脊）0°→-180° 翻走，露出目标页。
- * 上一页：当前页快照作底层盖住，底层切到目标页后克隆目标页为活页，
- *         活页 -180°→0° 从书脊左侧翻回落页。
- * v0.5.1：默认 900ms 舒缓（设置三档速度）；活页分条链式弯曲成弧、页尖滞后，
- * 角度曲线起手轻缓/落页减速；书脊宽幅柔和明暗渐显渐隐，底层受光高光带扫过。
- * 纸背为纸纹 + 淡淡透字（镜像克隆低透明度）；纸面明暗与投影随角度变化。
- * 连点：底层切换中排队（上限 3），动画中打断即落页再翻下一页，不错页、不残留覆盖层。
- * 设置「仿真翻页」关 / 系统减少动态效果 / PDF 放大时，退回原平移翻页。 */
-let flipState = null; // {phase:'switching'|'animating', startedAt, pending:[], finish()}
-let flipStage = null;
-
-function flipEnabled() {
-  if (settings.flipAnimation === false) return false;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
-  if (current?.book.format === 'pdf' && current.zoom > 1) return false; // 放大时滚动查看，不仿真
-  return true;
-}
-
-function ensureFlipStage() {
-  if (!flipStage) {
-    flipStage = document.createElement('div');
-    flipStage.className = 'flip-stage';
-    flipStage.setAttribute('aria-hidden', 'true');
-    els.reader.appendChild(flipStage);
-  }
-  return flipStage;
-}
-
-/**
- * 当前页快照：{rect（相对阅读器）, makeContent(back) 生成正面/纸背内容元素}
- * TXT/EPUB（含固定版式）克隆正文容器（多栏偏移随克隆保留，恰为当前页）；
- * PDF 复制 canvas 位图。克隆仅存活于动画期间，结束即移除。
- */
-function snapshotPage() {
-  const readerRect = els.reader.getBoundingClientRect();
-  if (current.book.format === 'pdf') {
-    const box = els.pdfWrap.querySelector('.pdf-page-box');
-    const r = box.getBoundingClientRect();
-    const snap = document.createElement('canvas');
-    snap.width = els.pdfCanvas.width;
-    snap.height = els.pdfCanvas.height;
-    snap.getContext('2d').drawImage(els.pdfCanvas, 0, 0);
-    return {
-      rect: { left: r.left - readerRect.left, top: r.top - readerRect.top, width: r.width, height: r.height },
-      makeContent(back) {
-        const c = document.createElement('canvas');
-        c.className = 'flip-pdf-img' + (back ? ' flip-back-clone' : '');
-        c.width = snap.width;
-        c.height = snap.height;
-        c.getContext('2d').drawImage(snap, 0, 0);
-        return c;
-      },
-    };
-  }
-  const r = els.content.getBoundingClientRect();
-  const clone = els.content.cloneNode(true);
-  clone.removeAttribute('id');
-  clone.hidden = false;
-  return {
-    rect: { left: r.left - readerRect.left, top: r.top - readerRect.top, width: r.width, height: r.height },
-    makeContent(back) {
-      const el = clone.cloneNode(true);
-      el.classList.add('flip-clone');
-      if (back) el.classList.add('flip-back-clone');
-      el.querySelectorAll('.page-flow').forEach((f) => { f.style.transition = 'none'; });
-      return el;
-    },
-  };
-}
-
-function placeFlipEl(el, rect) {
-  el.style.left = rect.left + 'px';
-  el.style.top = rect.top + 'px';
-  el.style.width = rect.width + 'px';
-  el.style.height = rect.height + 'px';
-  return el;
-}
-
-/**
- * 由快照组装活页（v0.5.1 分条弯曲）：横向切成 FLIP_STRIPS 条链式嵌套，
- * 条 i 定位在条 i-1 右边缘、绕自身左边缘转，逐条转角渐变使纸面成弧、
- * 页尖滞后，不再像硬板绕固定轴转。每条含正面（页内容切片）+ 纸背
- * （透字纸纹切片）+ 明暗层；切片靠内层整页克隆横向偏移对齐，
- * 明暗渐变以整页宽为背景尺寸逐条偏移，保证跨条连续、无缝隙。
- */
-function buildFlipLeaf(snap, direction) {
-  const leaf = placeFlipEl(document.createElement('div'), snap.rect);
-  leaf.className = 'flip-leaf';
-  const stripW = snap.rect.width / FLIP_STRIPS;
-  const startAngles = flipStripAngles(0, direction);
-  const strips = [];
-  let parent = leaf;
-  for (let i = 0; i < FLIP_STRIPS; i++) {
-    const strip = document.createElement('div');
-    strip.className = 'flip-strip'
-      + (i === 0 ? ' flip-spine-strip' : '')
-      + (i === FLIP_STRIPS - 1 ? ' flip-tip-strip' : '');
-    strip.style.left = i === 0 ? '0px' : '100%';
-    strip.style.width = i === 0 ? stripW + 'px' : '100%';
-    strip.style.transform = `rotateY(${startAngles[i]}deg)`;
-    for (const back of [false, true]) {
-      const face = document.createElement('div');
-      face.className = 'flip-face' + (back ? ' flip-back' : '');
-      const inner = document.createElement('div');
-      inner.className = 'flip-strip-inner';
-      inner.style.width = snap.rect.width + 'px';
-      // 正面切片偏移 -i 条宽；纸背面经 rotateY(180) 镜像，偏移取对称条
-      inner.style.left = (-(back ? FLIP_STRIPS - 1 - i : i) * stripW) + 'px';
-      inner.appendChild(snap.makeContent(back));
-      face.appendChild(inner);
-      const shade = document.createElement('div');
-      shade.className = 'flip-shade';
-      shade.style.backgroundSize = snap.rect.width + 'px 100%';
-      shade.style.backgroundPositionX = (-(back ? FLIP_STRIPS - 1 - i : i) * stripW) + 'px';
-      face.appendChild(shade);
-      strip.appendChild(face);
-    }
-    parent.appendChild(strip);
-    parent = strip;
-    strips.push(strip);
-  }
-  return { leaf, strips };
-}
-
-
-/** v0.6.0 仿真卷页：斜向折线扫过页面，正面裁剪、纸背镜像反射（起点式卷角） */
-function buildCurlLeaf(snap, direction) {
-  const leaf = placeFlipEl(document.createElement('div'), snap.rect);
-  leaf.className = 'flip-leaf curl-leaf';
-  const frontWrap = document.createElement('div');
-  frontWrap.className = 'curl-front';
-  frontWrap.appendChild(snap.makeContent(false));
-  const frontShade = document.createElement('div');
-  frontShade.className = 'curl-front-shade';
-  const shadow = document.createElement('div');
-  shadow.className = 'curl-shadow';
-  const backWrap = document.createElement('div');
-  backWrap.className = 'curl-back-wrap';
-  const backClip = document.createElement('div');
-  backClip.className = 'curl-back-clip';
-  const backInner = document.createElement('div');
-  backInner.className = 'curl-back-inner';
-  backInner.appendChild(snap.makeContent(true));
-  backClip.appendChild(backInner);
-  const backShade = document.createElement('div');
-  backShade.className = 'curl-back-shade';
-  backWrap.appendChild(backClip);
-  leaf.append(frontWrap, frontShade, shadow, backWrap, backShade);
-  const W = snap.rect.width;
-  const H = snap.rect.height;
-  const poly = (pts) => pts.length
-    ? `polygon(${pts.map((pt) => `${pt.x.toFixed(1)}px ${pt.y.toFixed(1)}px`).join(',')})`
-    : 'polygon(0 0,0 0,0 0)';
-  function render(progress) {
-    const g = curlGeometry(progress, W, H, direction);
-    frontWrap.style.clipPath = poly(g.front);
-    backClip.style.clipPath = poly(g.back);
-    const [a, b, c, d, e, f] = g.matrix;
-    backInner.style.transform = `matrix(${a},${b},${c},${d},${e},${f})`;
-    const strength = flipShadeOpacity(progress);
-    // v0.6.2：明暗改预绘条带，每帧只动 transform/opacity，不再整页重绘渐变
-    const stripTransform =
-      `translate(${g.foldMid.x}px,${g.foldMid.y}px) rotate(${(g.foldAngle - 90).toFixed(1)}deg) translate(-50%,-50%)`;
-    frontShade.style.transform = stripTransform;
-    frontShade.style.opacity = String(strength);
-    backShade.style.transform = stripTransform;
-    backShade.style.opacity = String(strength * (progress > 0.85 ? Math.max(0, (1 - progress) / 0.15) : 1));
-    shadow.style.transform =
-      `translate(${g.foldMid.x}px,${g.foldMid.y}px) rotate(${(g.foldAngle - 90).toFixed(1)}deg) translate(-50%,-50%)`;
-    shadow.style.opacity = String(strength);
-    // 末段纸背越过书脊后淡出，避免落页瞬间跳变
-    backWrap.style.opacity = progress > 0.85 ? String(Math.max(0, (1 - progress) / 0.15)) : '1';
-  }
-  render(direction > 0 ? 0 : 1);
-  return { leaf, render };
-}
-
-/**
- * 执行一次仿真翻页：switchFn 负责把底层切到目标页（进度以目标页为准保存）。
- * 返回 Promise，动画结束/被打断后 resolve；覆盖层必定清理。
- */
-function runFlip(direction, switchFn) {
-  const plan = flipPlan(direction);
-  const stage = ensureFlipStage();
-  const state = {
-    phase: 'switching', startedAt: Date.now(), pending: [], finish: null,
-    durationMs: flipDurationMs(settings.flipSpeed),
-  };
-  flipState = state;
-  let leaf = null;
-  let underlay = null;
-  let raf = 0;
-  let done = false;
-  return new Promise((resolve) => {
-    const cleanup = () => {
-      if (done) return;
-      done = true;
-      cancelAnimationFrame(raf);
-      leaf?.remove();
-      underlay?.remove();
-      const flow = pageFlowEl();
-      if (flow) flow.style.transition = '';
-      resolve();
-    };
-    state.finish = cleanup; // 打断 = 立即落页（底层已是目标页）并清理覆盖层
-    (async () => {
-      try {
-        const flow = pageFlowEl();
-        if (flow) flow.style.transition = 'none';
-        let curl = null;
-        if (plan.leafSource === 'current') {
-          curl = buildCurlLeaf(snapshotPage(), direction);
-          leaf = curl.leaf;
-          stage.appendChild(leaf);
-        } else {
-          const snap = snapshotPage();
-          underlay = placeFlipEl(document.createElement('div'), snap.rect);
-          underlay.className = 'flip-underlay flip-face';
-          underlay.appendChild(snap.makeContent(false));
-          stage.appendChild(underlay);
-        }
-        await switchFn();
-        if (done) return;
-        if (plan.leafSource === 'target') {
-          curl = buildCurlLeaf(snapshotPage(), direction);
-          leaf = curl.leaf;
-          stage.appendChild(leaf);
-        }
-        state.phase = 'animating';
-        state.startedAt = Date.now();
-        const t0 = performance.now();
-        await new Promise((animDone) => {
-          const frame = (now) => {
-            if (done) { animDone(); return; }
-            const p = Math.min(1, (now - t0) / state.durationMs);
-            curl.render(direction > 0 ? p : 1 - p);
-            if (p < 1) raf = requestAnimationFrame(frame);
-            else animDone();
-          };
-          raf = requestAnimationFrame(frame);
-        });
-      } catch (e) {
-        console.error('仿真翻页失败，已落页', e);
-      } finally {
-        cleanup();
-      }
-    })();
-  });
-}
-
-/** 翻一页：TXT/EPUB 在本章页间翻，章末/章首跨章；PDF 按页翻。仿真开启时走活页动画 */
+/** 翻一页：TXT/EPUB 在本章页间翻（CSS 物理弹簧平移），章末/章首跨章；PDF 按页翻 */
 async function turnPage(direction) {
-  if (!current) return;
-  if (flipState) {
-    const decision = flipRequestDecision({
-      phase: flipState.phase,
-      elapsedMs: Date.now() - flipState.startedAt,
-      pendingCount: flipState.pending.length,
-      durationMs: flipState.durationMs,
-    });
-    if (decision === 'queue') { flipState.pending.push(direction); return; }
-    if (decision === 'drop') return;
-    if (decision === 'interrupt') flipState.finish(); // 立即落页，随后从目标页继续翻
-  }
-  if (chapterTurning) return;
-  let switchFn = null;
+  if (!current || chapterTurning) return;
   if (current.book.format === 'pdf') {
     const target = current.page + direction;
     if (target < 1) { toast('已是第一页'); return; }
     if (target > current.pdf.numPages) { toast('已是最后一页'); return; }
-    switchFn = () => showPdfPage(target);
-  } else {
-    const result = turnPageTarget({
-      page: current.pageIndex, pageCount: current.pageCount,
-      chapterIndex: current.chapterIndex, totalChapters: totalChapters(), direction,
-    });
-    if (result.action === 'page') {
-      switchFn = () => setPage(result.page);
-    } else if (result.action === 'next-chapter' || result.action === 'prev-chapter') {
-      const atEnd = result.action === 'prev-chapter';
-      const targetChapter = current.chapterIndex + (atEnd ? -1 : 1);
-      switchFn = async () => {
-        chapterTurning = true;
-        try { await showChapter(targetChapter, { atEnd }); } finally { chapterTurning = false; }
-      };
-    } else if (result.action === 'at-end') {
-      toast('已是全书最后一页');
-      return;
-    } else if (result.action === 'at-start') {
-      toast('已是全书第一页');
-      return;
-    }
-  }
-  if (!switchFn) return;
-  if (!flipEnabled()) { await switchFn(); return; }
-  const flipping = runFlip(direction, switchFn);
-  const myState = flipState;
-  await flipping;
-  if (flipState !== myState) {
-    // 本次动画被连点打断且已被下一次翻页接管：把先前排队的请求转交新状态，不丢页
-    if (flipState && myState.pending.length) flipState.pending.unshift(...myState.pending);
+    await showPdfPage(target);
     return;
   }
-  // 处理动画/切换期间排队的连点，依次翻完
-  const pending = myState.pending.splice(0);
-  flipState = null;
-  for (const dir of pending) await turnPage(dir);
+  const result = turnPageTarget({
+    page: current.pageIndex, pageCount: current.pageCount,
+    chapterIndex: current.chapterIndex, totalChapters: totalChapters(), direction,
+  });
+  if (result.action === 'page') {
+    setPage(result.page);
+  } else if (result.action === 'next-chapter' || result.action === 'prev-chapter') {
+    const atEnd = result.action === 'prev-chapter';
+    const targetChapter = current.chapterIndex + (atEnd ? -1 : 1);
+    chapterTurning = true;
+    try { await showChapter(targetChapter, { atEnd }); } finally { chapterTurning = false; }
+  } else if (result.action === 'at-end') {
+    toast('已是全书最后一页');
+  } else if (result.action === 'at-start') {
+    toast('已是全书第一页');
+  }
 }
 
 function toggleChrome() {
@@ -1389,19 +1098,6 @@ $('epub-book-styles').addEventListener('change', async (e) => {
     await showChapter(current.chapterIndex, { anchorOffset: current.anchorOffset || 0 });
   }
 });
-
-$('flip-animation').addEventListener('change', (e) => {
-  settings.flipAnimation = e.target.checked;
-  applySettings();
-  if (!settings.flipAnimation && flipState) flipState.finish();
-  toast(settings.flipAnimation ? '已开启仿真翻页' : '已关闭仿真翻页，使用平移翻页');
-});
-document.querySelectorAll('.flip-speed-btn').forEach((b) =>
-  b.addEventListener('click', () => {
-    settings.flipSpeed = normalizeFlipSpeed(b.dataset.flipSpeed);
-    applySettings();
-    toast(`翻页速度：${b.textContent.trim()}`);
-  }));
 
 $('pdf-prev').addEventListener('click', () => showPdfPage(current.page - 1));
 $('pdf-next').addEventListener('click', () => showPdfPage(current.page + 1));

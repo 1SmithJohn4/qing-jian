@@ -5,5 +5,9 @@ release/
 android/app/build/
 android/build/
 android/.gradle/
+artifacts/
+*.jks
+*.keystore
+keystore.properties
 *.log
 .DS_Store

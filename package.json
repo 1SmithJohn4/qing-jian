@@ -1,6 +1,6 @@
 {
   "name": "qing-jian",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "private": true,
   "description": "青简——水墨风格小说阅读器，支持 EPUB / PDF / TXT（Web + Windows Electron + Android Capacitor）",
   "type": "module",
@@ -11,6 +11,7 @@
     "build:preview": "vite build --config vite.preview.config.js",
     "preview": "vite preview",
     "test": "node tests/test.mjs",
+    "version:bump": "node scripts/bump-version.mjs",
     "electron:dev": "cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .",
     "dist:win": "npm run build && electron-builder --win",
     "android:sync": "npm run build && npx cap sync android",

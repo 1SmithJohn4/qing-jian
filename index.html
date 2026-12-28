@@ -3,152 +3,88 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>青简 · 水墨小说阅读器</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20512%20512%27%3E%3Crect%20x%3D%2724%27%20y%3D%2724%27%20width%3D%27464%27%20height%3D%27464%27%20rx%3D%2780%27%20fill%3D%27%23a63a2e%27%2F%3E%3Crect%20x%3D%2758%27%20y%3D%2758%27%20width%3D%27396%27%20height%3D%27396%27%20rx%3D%2752%27%20fill%3D%27none%27%20stroke%3D%27%23f7efe0%27%20stroke-width%3D%2714%27%2F%3E%3Cpath%20d%3D%22M586%20181%20417%20182C409%20119%20399%2044%20371%20-18C358%20-48%20329%20-38%20338%20-10C387%20136%20398%20258%20380%20436L284%20437C260%20437%20239%20438%20239%20459C239%20474%20267%20478%20287%20478H472V524H316C292%20524%20280%20525%20279%20538C279%20553%20291%20559%20320%20559H472V598C370%20600%20331%20637%20332%20736C332%20756%20333%20774%20349%20775C366%20775%20367%20750%20367%20737C368%20645%20397%20635%20471%20633V765C471%20784%20475%20800%20489%20800C502%20800%20504%20786%20504%20764L505%20634C571%20635%20606%20650%20607%20732C607%20749%20611%20775%20625%20775C641%20775%20643%20749%20643%20729C643%20639%20598%20597%20505%20597V559H634C671%20559%20682%20555%20682%20543C683%20528%20670%20524%20635%20524H506V478L721%20474C748%20474%20761%20470%20761%20455C761%20440%20746%20436%20719%20436H621C604%20258%20623%20131%20662%20-8C673%20-48%20640%20-49%20629%20-21C604%2042%20592%20124%20586%20181ZM582%20222C580%20263%20579%20300%20580%20353H421C424%20301%20424%20269%20422%20223L582%20222ZM506%20268C484%20268%20451%20268%20451%20287C451%20306%20484%20306%20505%20306C529%20305%20562%20307%20562%20288C562%20270%20531%20268%20506%20268ZM583%20436H416L420%20387H582L583%20436Z%22%20fill%3D%22%23f7efe0%22%20transform%3D%22translate%28126.8%20245.2%29%20scale%280.2584%20-0.2190%29%22%2F%3E%3Cpath%20d%3D%22M479%20-38C472%20-30%20466%2012%20467%2045C467%2059%20468%2061%20474%2086C482%20117%20491%20149%20494%20156C496%20159%20498%20162%20499%20163C506%20167%20506%20168%20507%20172C508%20181%20513%20190%20530%20211C544%20229%20552%20243%20554%20255C556%20263%20558%20266%20563%20271C567%20275%20569%20280%20569%20293C571%20315%20563%20339%20550%20352C530%20371%20508%20371%20467%20352C463%20350%20459%20348%20459%20347C458%20344%20461%20341%20480%20328C500%20315%20512%20304%20523%20291C536%20275%20542%20258%20537%20254C530%20247%20503%20262%20500%20275C498%20282%20494%20288%20491%20291C489%20293%20482%20297%20476%20301C470%20305%20461%20311%20456%20315C445%20325%20440%20328%20436%20326C430%20324%20422%20311%20419%20299C417%20292%20417%20276%20419%20269C421%20264%20425%20259%20429%20259C434%20258%20443%20251%20458%20236C471%20221%20479%20212%20487%20201C491%20194%20491%20193%20491%20188C491%20185%20491%20181%20490%20181C488%20178%20470%20173%20466%20174C463%20174%20462%20175%20461%20177C454%20191%20443%20207%20427%20223C418%20232%20406%20242%20404%20242C401%20242%20399%20229%20398%20187C398%20164%20397%20145%20396%20142C393%20130%20384%20130%20377%20143C369%20159%20367%20205%20374%20244C380%20282%20394%20322%20410%20345C424%20366%20443%20380%20463%20386C487%20392%20545%20389%20563%20380C583%20371%20603%20337%20605%20309C605%20296%20604%20289%20597%20275C592%20266%20587%20256%20562%20216C555%20205%20544%20183%20541%20176C539%20170%20535%20165%20530%20163C526%20162%20524%20157%20523%20146C522%20138%20520%20133%20516%20128C511%20123%20509%20119%20508%20105C507%2098%20505%2082%20503%2069C497%2039%20496%2030%20497%2012C497%203%20497%20-7%20497%20-11C497%20-21%20494%20-31%20489%20-36C485%20-41%20482%20-41%20479%20-38ZM719%20-23C713%20-20%20709%20-5%20707%2023C706%2041%20707%2053%20711%2062C714%2070%20714%2076%20711%2081C707%2087%20705%2093%20703%20111C700%20144%20699%20172%20698%20273C696%20367%20695%20388%20689%20401C685%20410%20681%20412%20659%20416C607%20423%20570%20435%20555%20449C551%20453%20550%20455%20547%20463C539%20488%20533%20548%20534%20588C535%20614%20537%20624%20544%20631C549%20637%20556%20633%20560%20620C565%20601%20591%20591%20649%20585C681%20581%20701%20577%20711%20572C732%20563%20740%20546%20742%20514C742%20501%20742%20489%20738%20442C732%20373%20730%20257%20732%20185C733%20136%20734%20121%20737%2099C739%2082%20742%2057%20744%2039C745%2033%20746%2019%20746%209C746%20-8%20745%20-10%20744%20-14C742%20-18%20740%20-20%20737%20-21C733%20-23%20722%20-24%20719%20-23ZM697%20450C703%20453%20706%20456%20707%20463C708%20468%20708%20469%20707%20473C706%20476%20703%20480%20702%20481C696%20487%20680%20492%20658%20495C636%20498%20618%20501%20602%20504C576%20509%20572%20509%20571%20499C569%20487%20578%20476%20602%20465C627%20453%20654%20447%20678%20447C689%20448%20692%20448%20697%20450ZM706%20512C708%20513%20709%20513%20708%20516C708%20520%20703%20533%20701%20537C694%20549%20680%20555%20642%20562C614%20567%20605%20569%20593%20570C575%20571%20570%20569%20566%20560C556%20542%20583%20524%20630%20517C655%20513%20700%20510%20706%20512ZM245%20-16C243%20-14%20242%20-4%20242%206C242%2022%20245%2056%20249%2080C253%20103%20254%20117%20260%20185C264%20243%20270%20326%20273%20389C279%20505%20282%20533%20292%20553C298%20566%20304%20570%20318%20572C327%20573%20337%20577%20338%20580C340%20584%20350%20586%20374%20588C381%20589%20389%20590%20393%20592C409%20596%20423%20606%20432%20617C445%20633%20447%20634%20455%20628C463%20621%20467%20612%20469%20589C471%20564%20469%20525%20463%20500C459%20477%20453%20464%20446%20462C441%20460%20438%20457%20434%20448C430%20441%20426%20437%20419%20433C411%20429%20393%20423%20367%20416C335%20408%20328%20405%20320%20398C309%20387%20307%20375%20303%20308C297%20191%20296%20174%20288%2094C282%2036%20280%2024%20271%207C268%20-2%20259%20-12%20255%20-15C251%20-17%20246%20-17%20245%20-16ZM346%20436C367%20440%20392%20449%20395%20454C396%20455%20397%20456%20398%20458C399%20459%20401%20460%20407%20462C411%20463%20416%20465%20417%20466C424%20470%20433%20490%20434%20503C435%20509%20435%20509%20432%20510C430%20510%20423%20510%20415%20510C399%20509%20386%20506%20370%20500C364%20498%20355%20495%20348%20494C326%20487%20323%20486%20319%20483C317%20481%20315%20478%20314%20477C310%20468%20308%20445%20311%20438C314%20433%20317%20432%20327%20433C332%20433%20340%20435%20346%20436ZM346%20516C359%20522%20370%20525%20387%20528C403%20531%20409%20533%20417%20537C431%20544%20436%20553%20436%20569C436%20571%20435%20574%20433%20575C431%20577%20430%20577%20423%20577C406%20575%20341%20560%20332%20555C317%20547%20306%20528%20310%20518C310%20516%20312%20514%20314%20513C317%20511%20319%20511%20326%20511C333%20512%20337%20513%20346%20516ZM367%20650C365%20651%20362%20653%20359%20656C354%20662%20351%20671%20350%20686C349%20695%20349%20698%20347%20701C343%20706%20336%20704%20324%20693C303%20676%20274%20662%20264%20666C260%20667%20256%20672%20256%20676C256%20684%20263%20692%20272%20695C279%20698%20286%20702%20287%20705C289%20709%20296%20714%20328%20728C346%20737%20349%20741%20350%20764C350%20773%20351%20782%20352%20785C355%20797%20366%20804%20373%20798C377%20795%20378%20789%20378%20769C378%20748%20379%20746%20387%20744C392%20742%20413%20732%20426%20725C457%20706%20477%20687%20477%20676C477%20669%20472%20666%20461%20666C452%20665%20447%20668%20444%20674C442%20679%20440%20680%20434%20681C428%20682%20415%20689%20408%20696C398%20705%20390%20710%20388%20710C384%20710%20383%20705%20382%20681C381%20659%20380%20655%20375%20652C372%20649%20372%20649%20367%20650ZM623%20652C618%20655%20608%20663%20606%20667C604%20671%20603%20677%20605%20681C606%20682%20608%20685%20610%20687C614%20692%20614%20694%20610%20695C605%20697%20586%20696%20581%20695C574%20693%20569%20688%20567%20682C565%20676%20560%20671%20555%20668C551%20666%20548%20665%20540%20665C529%20665%20522%20667%20522%20670C522%20675%20554%20708%20568%20717C571%20719%20575%20721%20577%20721C586%20722%20592%20727%20599%20737C605%20746%20608%20756%20609%20771C610%20785%20611%20790%20615%20794C622%20801%20631%20801%20640%20792C647%20783%20648%20782%20648%20759C648%20731%20649%20730%20664%20729C674%20728%20679%20726%20680%20722C681%20718%20684%20715%20689%20714C705%20712%20708%20711%20718%20706C731%20699%20739%20694%20747%20686C756%20678%20759%20672%20758%20667C757%20661%20752%20656%20746%20653C737%20649%20731%20650%20726%20657C721%20664%20697%20680%20677%20690C663%20697%20660%20697%20657%20695C653%20693%20651%20688%20648%20680C647%20676%20645%20670%20644%20666C640%20652%20633%20647%20623%20652Z%22%20fill%3D%22%23f7efe0%22%20transform%3D%22translate%28126.8%20433.2%29%20scale%280.2584%20-0.2190%29%22%2F%3E%3C%2Fsvg%3E" />
-  <meta name="description" content="青简——水墨风格小说阅读器，支持 EPUB、PDF、TXT" />
+  <title>青简 · 静心阅读器</title>
+  <meta name="description" content="青简——暖白纸感与液态玻璃结合的轻盈小说阅读器，支持 EPUB、PDF、TXT" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2716%27%20fill%3D%27%23141413%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%2716%27%20width%3D%2732%27%20height%3D%2732%27%20rx%3D%276%27%20fill%3D%27none%27%20stroke%3D%27%23FAF9F5%27%20stroke-width%3D%272.5%27%2F%3E%3Ccircle%20cx%3D%2742%27%20cy%3D%2742%27%20r%3D%274%27%20fill%3D%27%23D97757%27%2F%3E%3C%2Fsvg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400&display=swap" rel="stylesheet" />
 </head>
 <body>
-  <!-- 水墨装饰图库（v0.5）：墨竹 / 梅枝 / 书卷，内联 SVG 手绘线条，currentColor 随主题墨色 -->
-  <svg class="ink-defs" aria-hidden="true" focusable="false"><defs>
-    <path id="ink-leaf" d="M0,0 C24,-13 56,-16 94,-7 C62,7 28,9 0,0 Z"/>
-    <path id="ink-leaf-s" d="M0,0 C18,-9 42,-11 68,-5 C44,5 20,6 0,0 Z"/>
-    <g id="ink-bamboo">
-      <!-- 后层淡竹 -->
-      <g fill="none" stroke="currentColor" stroke-linecap="round" opacity=".32">
-        <path d="M118,560 C112,440 124,320 116,205 C112,150 118,95 128,42" stroke-width="7"/>
-        <path d="M106,455 Q118,461 130,455 M107,360 Q119,366 131,360 M108,268 Q119,274 130,268 M108,180 Q119,186 130,180" stroke-width="3.5"/>
-      </g>
-      <g fill="currentColor" opacity=".30">
-        <use href="#ink-leaf-s" transform="translate(120,190) rotate(-38)"/>
-        <use href="#ink-leaf-s" transform="translate(120,196) scale(-1,1) rotate(-24)"/>
-        <use href="#ink-leaf-s" transform="translate(124,110) rotate(-52) scale(.9)"/>
-        <use href="#ink-leaf-s" transform="translate(126,58) rotate(-18) scale(.8)"/>
-      </g>
-      <!-- 右侧次竹 -->
-      <g fill="none" stroke="currentColor" stroke-linecap="round" opacity=".55">
-        <path d="M264,560 C258,462 270,362 261,258 C256,205 262,152 272,104" stroke-width="8"/>
-        <path d="M252,468 Q264,474 276,468 M253,378 Q265,384 277,378 M253,292 Q264,298 275,292 M256,208 Q267,214 278,208" stroke-width="4"/>
-        <path d="M266,168 C288,150 306,146 326,148 M263,240 C244,224 228,219 210,221" stroke-width="3"/>
-      </g>
-      <g fill="currentColor" opacity=".5">
-        <use href="#ink-leaf" transform="translate(324,148) rotate(16) scale(.95)"/>
-        <use href="#ink-leaf-s" transform="translate(300,140) rotate(-30)"/>
-        <use href="#ink-leaf-s" transform="translate(270,118) rotate(-58)"/>
-        <use href="#ink-leaf" transform="translate(212,221) scale(-1,1) rotate(22) scale(.9)"/>
-        <use href="#ink-leaf-s" transform="translate(262,292) rotate(28) scale(.9)"/>
-      </g>
-      <!-- 主竹 -->
-      <g fill="none" stroke="currentColor" stroke-linecap="round" opacity=".82">
-        <path d="M206,560 C200,445 214,330 205,212 C200,145 207,78 216,16" stroke-width="11"/>
-        <path d="M193,472 Q206,479 219,472 M194,388 Q207,395 220,388 M195,302 Q207,309 219,302 M194,218 Q206,225 218,218 M197,138 Q208,145 219,138 M202,66 Q212,72 222,66" stroke-width="4.5"/>
-        <path d="M210,150 C234,128 256,120 282,120 M206,232 C182,214 160,208 136,210 M213,84 C196,64 178,55 158,52" stroke-width="3.2"/>
-      </g>
-      <g fill="currentColor">
-        <use href="#ink-leaf" transform="translate(280,120) rotate(14)" opacity=".78"/>
-        <use href="#ink-leaf" transform="translate(252,124) rotate(-26) scale(.92)" opacity=".62"/>
-        <use href="#ink-leaf-s" transform="translate(232,136) rotate(48)" opacity=".7"/>
-        <use href="#ink-leaf" transform="translate(138,210) scale(-1,1) rotate(18)" opacity=".72"/>
-        <use href="#ink-leaf-s" transform="translate(164,212) scale(-1,1) rotate(-32)" opacity=".55"/>
-        <use href="#ink-leaf-s" transform="translate(206,300) rotate(34)" opacity=".6"/>
-        <use href="#ink-leaf" transform="translate(160,52) scale(-1,1) rotate(-16) scale(.9)" opacity=".66"/>
-        <use href="#ink-leaf-s" transform="translate(214,34) rotate(-64)" opacity=".75"/>
-        <use href="#ink-leaf-s" transform="translate(216,18) rotate(-8) scale(.85)" opacity=".6"/>
-      </g>
-    </g>
-    <g id="ink-blossom">
-      <g style="fill:var(--accent)" opacity=".72">
-        <circle cx="0" cy="-8" r="6.5"/><circle cx="7.6" cy="-2.5" r="6.5"/>
-        <circle cx="4.7" cy="6.5" r="6.5"/><circle cx="-4.7" cy="6.5" r="6.5"/>
-        <circle cx="-7.6" cy="-2.5" r="6.5"/>
-      </g>
-      <circle cx="0" cy="0" r="2.6" style="fill:var(--accent)"/>
-    </g>
-    <g id="ink-plum">
-      <g fill="none" stroke="currentColor" stroke-linecap="round">
-        <path d="M-12,248 C70,205 128,162 188,112 C242,68 302,44 372,28" stroke-width="10" opacity=".62"/>
-        <path d="M148,138 C192,148 238,140 284,108" stroke-width="5.5" opacity=".55"/>
-        <path d="M92,180 C118,148 126,112 114,72" stroke-width="5.5" opacity=".5"/>
-        <path d="M232,82 C252,62 276,52 302,50" stroke-width="4" opacity=".45"/>
-      </g>
-      <use href="#ink-blossom" transform="translate(188,108) scale(1.15)"/>
-      <use href="#ink-blossom" transform="translate(284,104) scale(.9)"/>
-      <use href="#ink-blossom" transform="translate(114,68) scale(1)"/>
-      <use href="#ink-blossom" transform="translate(302,46) scale(.8)"/>
-      <use href="#ink-blossom" transform="translate(96,182) scale(.85)"/>
-      <use href="#ink-blossom" transform="translate(238,138) scale(.7)"/>
-      <g style="fill:var(--accent)" opacity=".55">
-        <circle cx="150" cy="128" r="4.5"/><circle cx="330" cy="38" r="4"/>
-        <circle cx="128" cy="98" r="4"/><circle cx="58" cy="208" r="4.5"/>
-      </g>
-    </g>
-    <g id="ink-scroll">
-      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M60,26 C96,12 132,14 160,30 C188,14 224,12 260,26 L260,108 C224,94 188,96 160,112 C132,96 96,94 60,108 Z" stroke-width="4" opacity=".75"/>
-        <path d="M160,30 L160,112" stroke-width="3" opacity=".6"/>
-        <path d="M78,44 C104,35 128,36 146,45 M78,64 C104,55 128,56 146,65 M78,84 C100,76 122,77 140,84" stroke-width="3" opacity=".45"/>
-        <path d="M174,45 C192,36 216,35 242,44 M174,65 C192,56 216,55 242,64 M180,84 C198,77 220,76 242,84" stroke-width="3" opacity=".45"/>
-      </g>
-    </g>
-  </defs></svg>
+  <!-- Liquid Glass SVG 折射滤镜（Chromium 生效；Safari / Firefox 自动回退至磨砂玻璃） -->
+  <svg class="svg-filters" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="liquid-glass-refraction" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.014 0.022" numOctaves="2" seed="7" result="noise" />
+        <feGaussianBlur in="noise" stdDeviation="2.6" result="softNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="12" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
+
   <div id="app">
     <!-- 书架 -->
     <section id="shelf-view">
       <header class="shelf-header">
-        <svg class="ink-mountains" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0,220 L0,150 Q140,70 300,128 T620,96 Q760,40 900,104 T1200,84 L1200,220 Z" fill="currentColor" opacity=".10"/>
-          <path d="M0,220 L0,178 Q200,108 420,156 T860,132 Q1020,92 1200,140 L1200,220 Z" fill="currentColor" opacity=".14"/>
-          <path d="M0,220 L0,202 Q260,150 560,186 T1200,176 L1200,220 Z" fill="currentColor" opacity=".18"/>
-        </svg>
         <div class="brand">
-          <div class="seal-logo" aria-hidden="true"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M586 181 417 182C409 119 399 44 371 -18C358 -48 329 -38 338 -10C387 136 398 258 380 436L284 437C260 437 239 438 239 459C239 474 267 478 287 478H472V524H316C292 524 280 525 279 538C279 553 291 559 320 559H472V598C370 600 331 637 332 736C332 756 333 774 349 775C366 775 367 750 367 737C368 645 397 635 471 633V765C471 784 475 800 489 800C502 800 504 786 504 764L505 634C571 635 606 650 607 732C607 749 611 775 625 775C641 775 643 749 643 729C643 639 598 597 505 597V559H634C671 559 682 555 682 543C683 528 670 524 635 524H506V478L721 474C748 474 761 470 761 455C761 440 746 436 719 436H621C604 258 623 131 662 -8C673 -48 640 -49 629 -21C604 42 592 124 586 181ZM582 222C580 263 579 300 580 353H421C424 301 424 269 422 223L582 222ZM506 268C484 268 451 268 451 287C451 306 484 306 505 306C529 305 562 307 562 288C562 270 531 268 506 268ZM583 436H416L420 387H582L583 436Z" fill="#f7efe0" transform="translate(21.9 45.1) scale(0.0562 -0.0476)"/><path d="M479 -38C472 -30 466 12 467 45C467 59 468 61 474 86C482 117 491 149 494 156C496 159 498 162 499 163C506 167 506 168 507 172C508 181 513 190 530 211C544 229 552 243 554 255C556 263 558 266 563 271C567 275 569 280 569 293C571 315 563 339 550 352C530 371 508 371 467 352C463 350 459 348 459 347C458 344 461 341 480 328C500 315 512 304 523 291C536 275 542 258 537 254C530 247 503 262 500 275C498 282 494 288 491 291C489 293 482 297 476 301C470 305 461 311 456 315C445 325 440 328 436 326C430 324 422 311 419 299C417 292 417 276 419 269C421 264 425 259 429 259C434 258 443 251 458 236C471 221 479 212 487 201C491 194 491 193 491 188C491 185 491 181 490 181C488 178 470 173 466 174C463 174 462 175 461 177C454 191 443 207 427 223C418 232 406 242 404 242C401 242 399 229 398 187C398 164 397 145 396 142C393 130 384 130 377 143C369 159 367 205 374 244C380 282 394 322 410 345C424 366 443 380 463 386C487 392 545 389 563 380C583 371 603 337 605 309C605 296 604 289 597 275C592 266 587 256 562 216C555 205 544 183 541 176C539 170 535 165 530 163C526 162 524 157 523 146C522 138 520 133 516 128C511 123 509 119 508 105C507 98 505 82 503 69C497 39 496 30 497 12C497 3 497 -7 497 -11C497 -21 494 -31 489 -36C485 -41 482 -41 479 -38ZM719 -23C713 -20 709 -5 707 23C706 41 707 53 711 62C714 70 714 76 711 81C707 87 705 93 703 111C700 144 699 172 698 273C696 367 695 388 689 401C685 410 681 412 659 416C607 423 570 435 555 449C551 453 550 455 547 463C539 488 533 548 534 588C535 614 537 624 544 631C549 637 556 633 560 620C565 601 591 591 649 585C681 581 701 577 711 572C732 563 740 546 742 514C742 501 742 489 738 442C732 373 730 257 732 185C733 136 734 121 737 99C739 82 742 57 744 39C745 33 746 19 746 9C746 -8 745 -10 744 -14C742 -18 740 -20 737 -21C733 -23 722 -24 719 -23ZM697 450C703 453 706 456 707 463C708 468 708 469 707 473C706 476 703 480 702 481C696 487 680 492 658 495C636 498 618 501 602 504C576 509 572 509 571 499C569 487 578 476 602 465C627 453 654 447 678 447C689 448 692 448 697 450ZM706 512C708 513 709 513 708 516C708 520 703 533 701 537C694 549 680 555 642 562C614 567 605 569 593 570C575 571 570 569 566 560C556 542 583 524 630 517C655 513 700 510 706 512ZM245 -16C243 -14 242 -4 242 6C242 22 245 56 249 80C253 103 254 117 260 185C264 243 270 326 273 389C279 505 282 533 292 553C298 566 304 570 318 572C327 573 337 577 338 580C340 584 350 586 374 588C381 589 389 590 393 592C409 596 423 606 432 617C445 633 447 634 455 628C463 621 467 612 469 589C471 564 469 525 463 500C459 477 453 464 446 462C441 460 438 457 434 448C430 441 426 437 419 433C411 429 393 423 367 416C335 408 328 405 320 398C309 387 307 375 303 308C297 191 296 174 288 94C282 36 280 24 271 7C268 -2 259 -12 255 -15C251 -17 246 -17 245 -16ZM346 436C367 440 392 449 395 454C396 455 397 456 398 458C399 459 401 460 407 462C411 463 416 465 417 466C424 470 433 490 434 503C435 509 435 509 432 510C430 510 423 510 415 510C399 509 386 506 370 500C364 498 355 495 348 494C326 487 323 486 319 483C317 481 315 478 314 477C310 468 308 445 311 438C314 433 317 432 327 433C332 433 340 435 346 436ZM346 516C359 522 370 525 387 528C403 531 409 533 417 537C431 544 436 553 436 569C436 571 435 574 433 575C431 577 430 577 423 577C406 575 341 560 332 555C317 547 306 528 310 518C310 516 312 514 314 513C317 511 319 511 326 511C333 512 337 513 346 516ZM367 650C365 651 362 653 359 656C354 662 351 671 350 686C349 695 349 698 347 701C343 706 336 704 324 693C303 676 274 662 264 666C260 667 256 672 256 676C256 684 263 692 272 695C279 698 286 702 287 705C289 709 296 714 328 728C346 737 349 741 350 764C350 773 351 782 352 785C355 797 366 804 373 798C377 795 378 789 378 769C378 748 379 746 387 744C392 742 413 732 426 725C457 706 477 687 477 676C477 669 472 666 461 666C452 665 447 668 444 674C442 679 440 680 434 681C428 682 415 689 408 696C398 705 390 710 388 710C384 710 383 705 382 681C381 659 380 655 375 652C372 649 372 649 367 650ZM623 652C618 655 608 663 606 667C604 671 603 677 605 681C606 682 608 685 610 687C614 692 614 694 610 695C605 697 586 696 581 695C574 693 569 688 567 682C565 676 560 671 555 668C551 666 548 665 540 665C529 665 522 667 522 670C522 675 554 708 568 717C571 719 575 721 577 721C586 722 592 727 599 737C605 746 608 756 609 771C610 785 611 790 615 794C622 801 631 801 640 792C647 783 648 782 648 759C648 731 649 730 664 729C674 728 679 726 680 722C681 718 684 715 689 714C705 712 708 711 718 706C731 699 739 694 747 686C756 678 759 672 758 667C757 661 752 656 746 653C737 649 731 650 726 657C721 664 697 680 677 690C663 697 660 697 657 695C653 693 651 688 648 680C647 676 645 670 644 666C640 652 633 647 623 652Z" fill="#f7efe0" transform="translate(21.9 91.1) scale(0.0562 -0.0476)"/></svg></div>
+          <div class="brand-mark" aria-hidden="true">
+            <span class="brand-mark-inner"></span>
+            <span class="brand-mark-dot"></span>
+          </div>
           <div class="brand-text">
-            <h1><span class="visually-hidden">青简</span><svg class="brand-name-svg" viewBox="0 0 150 100" aria-hidden="true"><path d="M586 181 417 182C409 119 399 44 371 -18C358 -48 329 -38 338 -10C387 136 398 258 380 436L284 437C260 437 239 438 239 459C239 474 267 478 287 478H472V524H316C292 524 280 525 279 538C279 553 291 559 320 559H472V598C370 600 331 637 332 736C332 756 333 774 349 775C366 775 367 750 367 737C368 645 397 635 471 633V765C471 784 475 800 489 800C502 800 504 786 504 764L505 634C571 635 606 650 607 732C607 749 611 775 625 775C641 775 643 749 643 729C643 639 598 597 505 597V559H634C671 559 682 555 682 543C683 528 670 524 635 524H506V478L721 474C748 474 761 470 761 455C761 440 746 436 719 436H621C604 258 623 131 662 -8C673 -48 640 -49 629 -21C604 42 592 124 586 181ZM582 222C580 263 579 300 580 353H421C424 301 424 269 422 223L582 222ZM506 268C484 268 451 268 451 287C451 306 484 306 505 306C529 305 562 307 562 288C562 270 531 268 506 268ZM583 436H416L420 387H582L583 436Z" fill="currentColor" transform="translate(-26.6 91.6) scale(0.1292 -0.1095)"/><path d="M479 -38C472 -30 466 12 467 45C467 59 468 61 474 86C482 117 491 149 494 156C496 159 498 162 499 163C506 167 506 168 507 172C508 181 513 190 530 211C544 229 552 243 554 255C556 263 558 266 563 271C567 275 569 280 569 293C571 315 563 339 550 352C530 371 508 371 467 352C463 350 459 348 459 347C458 344 461 341 480 328C500 315 512 304 523 291C536 275 542 258 537 254C530 247 503 262 500 275C498 282 494 288 491 291C489 293 482 297 476 301C470 305 461 311 456 315C445 325 440 328 436 326C430 324 422 311 419 299C417 292 417 276 419 269C421 264 425 259 429 259C434 258 443 251 458 236C471 221 479 212 487 201C491 194 491 193 491 188C491 185 491 181 490 181C488 178 470 173 466 174C463 174 462 175 461 177C454 191 443 207 427 223C418 232 406 242 404 242C401 242 399 229 398 187C398 164 397 145 396 142C393 130 384 130 377 143C369 159 367 205 374 244C380 282 394 322 410 345C424 366 443 380 463 386C487 392 545 389 563 380C583 371 603 337 605 309C605 296 604 289 597 275C592 266 587 256 562 216C555 205 544 183 541 176C539 170 535 165 530 163C526 162 524 157 523 146C522 138 520 133 516 128C511 123 509 119 508 105C507 98 505 82 503 69C497 39 496 30 497 12C497 3 497 -7 497 -11C497 -21 494 -31 489 -36C485 -41 482 -41 479 -38ZM719 -23C713 -20 709 -5 707 23C706 41 707 53 711 62C714 70 714 76 711 81C707 87 705 93 703 111C700 144 699 172 698 273C696 367 695 388 689 401C685 410 681 412 659 416C607 423 570 435 555 449C551 453 550 455 547 463C539 488 533 548 534 588C535 614 537 624 544 631C549 637 556 633 560 620C565 601 591 591 649 585C681 581 701 577 711 572C732 563 740 546 742 514C742 501 742 489 738 442C732 373 730 257 732 185C733 136 734 121 737 99C739 82 742 57 744 39C745 33 746 19 746 9C746 -8 745 -10 744 -14C742 -18 740 -20 737 -21C733 -23 722 -24 719 -23ZM697 450C703 453 706 456 707 463C708 468 708 469 707 473C706 476 703 480 702 481C696 487 680 492 658 495C636 498 618 501 602 504C576 509 572 509 571 499C569 487 578 476 602 465C627 453 654 447 678 447C689 448 692 448 697 450ZM706 512C708 513 709 513 708 516C708 520 703 533 701 537C694 549 680 555 642 562C614 567 605 569 593 570C575 571 570 569 566 560C556 542 583 524 630 517C655 513 700 510 706 512ZM245 -16C243 -14 242 -4 242 6C242 22 245 56 249 80C253 103 254 117 260 185C264 243 270 326 273 389C279 505 282 533 292 553C298 566 304 570 318 572C327 573 337 577 338 580C340 584 350 586 374 588C381 589 389 590 393 592C409 596 423 606 432 617C445 633 447 634 455 628C463 621 467 612 469 589C471 564 469 525 463 500C459 477 453 464 446 462C441 460 438 457 434 448C430 441 426 437 419 433C411 429 393 423 367 416C335 408 328 405 320 398C309 387 307 375 303 308C297 191 296 174 288 94C282 36 280 24 271 7C268 -2 259 -12 255 -15C251 -17 246 -17 245 -16ZM346 436C367 440 392 449 395 454C396 455 397 456 398 458C399 459 401 460 407 462C411 463 416 465 417 466C424 470 433 490 434 503C435 509 435 509 432 510C430 510 423 510 415 510C399 509 386 506 370 500C364 498 355 495 348 494C326 487 323 486 319 483C317 481 315 478 314 477C310 468 308 445 311 438C314 433 317 432 327 433C332 433 340 435 346 436ZM346 516C359 522 370 525 387 528C403 531 409 533 417 537C431 544 436 553 436 569C436 571 435 574 433 575C431 577 430 577 423 577C406 575 341 560 332 555C317 547 306 528 310 518C310 516 312 514 314 513C317 511 319 511 326 511C333 512 337 513 346 516ZM367 650C365 651 362 653 359 656C354 662 351 671 350 686C349 695 349 698 347 701C343 706 336 704 324 693C303 676 274 662 264 666C260 667 256 672 256 676C256 684 263 692 272 695C279 698 286 702 287 705C289 709 296 714 328 728C346 737 349 741 350 764C350 773 351 782 352 785C355 797 366 804 373 798C377 795 378 789 378 769C378 748 379 746 387 744C392 742 413 732 426 725C457 706 477 687 477 676C477 669 472 666 461 666C452 665 447 668 444 674C442 679 440 680 434 681C428 682 415 689 408 696C398 705 390 710 388 710C384 710 383 705 382 681C381 659 380 655 375 652C372 649 372 649 367 650ZM623 652C618 655 608 663 606 667C604 671 603 677 605 681C606 682 608 685 610 687C614 692 614 694 610 695C605 697 586 696 581 695C574 693 569 688 567 682C565 676 560 671 555 668C551 666 548 665 540 665C529 665 522 667 522 670C522 675 554 708 568 717C571 719 575 721 577 721C586 722 592 727 599 737C605 746 608 756 609 771C610 785 611 790 615 794C622 801 631 801 640 792C647 783 648 782 648 759C648 731 649 730 664 729C674 728 679 726 680 722C681 718 684 715 689 714C705 712 708 711 718 706C731 699 739 694 747 686C756 678 759 672 758 667C757 661 752 656 746 653C737 649 731 650 726 657C721 664 697 680 677 690C663 697 660 697 657 695C653 693 651 688 648 680C647 676 645 670 644 666C640 652 633 647 623 652Z" fill="currentColor" transform="translate(47.4 91.6) scale(0.1292 -0.1095)"/></svg><span class="version-tag">v0.5.1</span></h1>
-            <p class="brand-sub">一卷青简，半窗清风</p>
+            <h1>
+              <span class="brand-title">青简</span>
+              <span class="version-tag">0.7.0</span>
+            </h1>
+            <p class="brand-sub">静心阅读 · EPUB / PDF / TXT</p>
           </div>
         </div>
         <div class="shelf-actions">
-          <button id="import-btn" class="primary-btn">添一卷新书</button>
+          <button id="import-btn" class="primary-btn liquid-glass" type="button">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <span>导入书籍</span>
+          </button>
           <input id="file-input" type="file" accept=".epub,.pdf,.txt,application/epub+zip,application/pdf,text/plain" multiple hidden />
         </div>
-        <div class="brand-vertical" aria-hidden="true">水墨之间 · 自有天地</div>
       </header>
-      <p class="shelf-hint">支持 EPUB / PDF / TXT，可多选导入，也可把文件拖到页面任意位置。书籍只保存在本机，不会上传。</p>
-      <p id="storage-warning" class="storage-warning" hidden>当前环境不支持本地持久存储（IndexedDB），刷新后书架将清空。建议用 <code>npm run preview</code> 或安装版打开。</p>
-      <div id="book-grid" class="book-grid"></div>
-      <div id="shelf-empty" class="shelf-empty" hidden>
-        <svg class="ink-mountains ink-mountains-empty" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0,220 L0,150 Q140,70 300,128 T620,96 Q760,40 900,104 T1200,84 L1200,220 Z" fill="currentColor" opacity=".10"/>
-          <path d="M0,220 L0,188 Q220,120 460,164 T900,146 Q1060,112 1200,152 L1200,220 Z" fill="currentColor" opacity=".16"/>
-        </svg>
-        <svg class="empty-bamboo" viewBox="0 0 340 560" aria-hidden="true"><use href="#ink-bamboo"/></svg>
-        <svg class="empty-scroll" viewBox="0 0 320 140" aria-hidden="true"><use href="#ink-scroll"/></svg>
-        <p class="empty-title">书架尚空，待添新卷</p>
-        <p>点「添一卷新书」，或把 EPUB / PDF / TXT 文件拖进来，便可开卷。</p>
+
+      <div class="shelf-meta-bar">
+        <span class="shelf-count" id="shelf-count"></span>
+        <span class="shelf-hint-inline">支持拖入任意位置 · 书籍仅保存在本机</span>
       </div>
-      <div class="shelf-decor" aria-hidden="true">
-        <svg class="decor-bamboo" viewBox="0 0 340 560"><use href="#ink-bamboo"/></svg>
-        <div class="decor-poem">
-          <span>竹深树密虫鸣处</span><span>时有微凉不是风</span><i class="poem-seal">青简</i>
-        </div>
-        <svg class="decor-plum" viewBox="0 0 360 260"><use href="#ink-plum"/></svg>
+
+      <p id="storage-warning" class="storage-warning" hidden>当前环境不支持本地持久存储（IndexedDB），刷新后书架将清空。建议用 <code>npm run preview</code> 或安装版打开。</p>
+
+      <div id="book-grid" class="book-grid"></div>
+
+      <div id="shelf-empty" class="shelf-empty" hidden>
+        <p class="empty-title">书架尚空</p>
+        <p class="empty-desc">点击右上角「导入书籍」，或将 EPUB / PDF / TXT 文件拖入页面即可开始阅读。</p>
       </div>
     </section>
 
     <!-- 阅读器 -->
     <section id="reader-view" hidden>
-      <div class="reader-decor" aria-hidden="true">
-        <svg class="reader-decor-bamboo" viewBox="0 0 340 560"><use href="#ink-bamboo"/></svg>
-        <svg class="reader-decor-plum" viewBox="0 0 360 260"><use href="#ink-plum"/></svg>
-      </div>
-      <header class="reader-header">
-        <button id="back-btn" class="icon-btn" title="返回书架">← 书架</button>
+      <!-- 悬浮液态玻璃顶栏（仅悬浮导航与按钮使用玻璃材质） -->
+      <header class="reader-header liquid-glass">
+        <button id="back-btn" class="icon-btn" type="button" title="返回书架">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M10 3.5L5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="btn-label">书架</span>
+        </button>
         <div id="reader-title" class="reader-title"></div>
-        <button id="search-btn" class="icon-btn" title="全文搜索（Ctrl/Cmd+F）">搜索</button>
-        <button id="bookmark-btn" class="icon-btn" title="添加书签（Ctrl/Cmd+D）">书签</button>
-        <button id="toc-btn" class="icon-btn" title="目录与书签">目录</button>
-        <button id="settings-btn" class="icon-btn" title="阅读设置">设置</button>
+        <div class="header-actions">
+          <button id="search-btn" class="icon-btn" type="button" title="全文搜索（Ctrl/Cmd+F）">搜索</button>
+          <button id="bookmark-btn" class="icon-btn" type="button" title="添加书签（Ctrl/Cmd+D）">书签</button>
+          <button id="toc-btn" class="icon-btn" type="button" title="目录与书签">目录</button>
+          <button id="settings-btn" class="icon-btn" type="button" title="阅读设置">设置</button>
+        </div>
       </header>
 
+      <!-- 内容区：纯暖白纸面，绝不使用玻璃材质 -->
       <div id="reader-scroll" class="reader-scroll">
         <article id="reader-content" class="reader-content"></article>
         <div id="pdf-wrap" class="pdf-wrap" hidden>
@@ -161,23 +97,28 @@
 
       <div id="tap-edge-left" class="tap-edge tap-edge-left" aria-hidden="true">‹</div>
       <div id="tap-edge-right" class="tap-edge tap-edge-right" aria-hidden="true">›</div>
-      <div id="page-indicator" class="page-indicator" aria-hidden="true" hidden></div>
-      <div id="tap-hint" class="tap-hint" hidden>点左侧上一页 · 点右侧下一页 · 点中间显示/隐藏工具栏</div>
+      <div id="page-indicator" class="page-indicator liquid-glass" aria-hidden="true" hidden></div>
+      <div id="tap-hint" class="tap-hint liquid-glass" hidden>左侧上一页 · 右侧下一页 · 中间显隐工具栏</div>
 
-      <footer class="reader-footer">
-        <button id="prev-btn" class="nav-btn">← 上一章</button>
+      <!-- 悬浮液态玻璃底栏 -->
+      <footer class="reader-footer liquid-glass">
+        <button id="prev-btn" class="nav-btn" type="button">← 上一章</button>
         <span id="reader-progress" class="reader-progress"></span>
-        <button id="next-btn" class="nav-btn">下一章 →</button>
+        <button id="next-btn" class="nav-btn" type="button">下一章 →</button>
       </footer>
 
-      <div id="pdf-bar" class="pdf-bar" hidden>
-        <button id="pdf-prev" class="nav-btn">← 上一页</button>
-        <label>第 <input id="pdf-page-input" type="number" min="1" /> / <span id="pdf-total"></span> 页</label>
-        <button id="pdf-next" class="nav-btn">下一页 →</button>
+      <div id="pdf-bar" class="pdf-bar liquid-glass" hidden>
+        <button id="pdf-prev" class="nav-btn" type="button">← 上一页</button>
+        <label class="pdf-page-label">
+          <span>第</span>
+          <input id="pdf-page-input" type="number" min="1" aria-label="当前页码" />
+          <span>/ <span id="pdf-total"></span> 页</span>
+        </label>
+        <button id="pdf-next" class="nav-btn" type="button">下一页 →</button>
         <span class="pdf-zoom">
-          <button id="pdf-zoom-out" class="icon-btn" title="缩小">－</button>
+          <button id="pdf-zoom-out" class="icon-btn" type="button" title="缩小">−</button>
           <span id="pdf-zoom-label">100%</span>
-          <button id="pdf-zoom-in" class="icon-btn" title="放大">＋</button>
+          <button id="pdf-zoom-in" class="icon-btn" type="button" title="放大">+</button>
         </span>
       </div>
     </section>
@@ -185,13 +126,12 @@
     <!-- 目录 / 书签抽屉 -->
     <div id="toc-overlay" class="overlay" hidden>
       <aside class="drawer">
-        <svg class="drawer-decor" viewBox="0 0 340 560" aria-hidden="true"><use href="#ink-bamboo"/></svg>
         <div class="drawer-head">
           <span class="drawer-tabs">
-            <button id="tab-toc" class="drawer-tab active">目录</button>
-            <button id="tab-bookmarks" class="drawer-tab">书签</button>
+            <button id="tab-toc" class="drawer-tab active" type="button">目录</button>
+            <button id="tab-bookmarks" class="drawer-tab" type="button">书签</button>
           </span>
-          <button id="toc-close" class="icon-btn">✕</button>
+          <button id="toc-close" class="icon-btn close-btn" type="button" aria-label="关闭">✕</button>
         </div>
         <nav id="toc-list" class="toc-list"></nav>
         <div id="bookmark-list" class="bookmark-list" hidden></div>
@@ -201,20 +141,22 @@
     <!-- 全文搜索抽屉 -->
     <div id="search-overlay" class="overlay" hidden>
       <aside class="drawer drawer-right search-drawer">
-        <svg class="drawer-decor" viewBox="0 0 340 560" aria-hidden="true"><use href="#ink-bamboo"/></svg>
-        <div class="drawer-head"><span>全文搜索</span><button id="search-close" class="icon-btn">✕</button></div>
+        <div class="drawer-head">
+          <span>全文搜索</span>
+          <button id="search-close" class="icon-btn close-btn" type="button" aria-label="关闭">✕</button>
+        </div>
         <div class="search-body">
           <div class="search-row">
             <input id="search-input" type="search" placeholder="输入关键词，搜索全书…" autocomplete="off" />
-            <button id="search-go" class="primary-btn">搜索</button>
+            <button id="search-go" class="primary-btn-solid" type="button">搜索</button>
           </div>
           <div class="search-options">
             <label class="check-label"><input id="search-case" type="checkbox" /> 区分大小写</label>
-            <button id="search-clear" class="icon-btn" title="清除正文中的搜索高亮">清除高亮</button>
+            <button id="search-clear" class="icon-btn" type="button" title="清除正文中的搜索高亮">清除高亮</button>
             <span class="search-nav">
-              <button id="search-prev" class="icon-btn" title="上一个命中" disabled>↑ 上一个</button>
+              <button id="search-prev" class="icon-btn" type="button" title="上一个命中" disabled>↑</button>
               <span id="search-count" class="search-count"></span>
-              <button id="search-next" class="icon-btn" title="下一个命中" disabled>↓ 下一个</button>
+              <button id="search-next" class="icon-btn" type="button" title="下一个命中" disabled>↓</button>
             </span>
           </div>
           <div id="search-status" class="search-status"></div>
@@ -226,19 +168,23 @@
     <!-- 设置面板 -->
     <div id="settings-overlay" class="overlay" hidden>
       <aside class="drawer drawer-right">
-        <svg class="drawer-decor" viewBox="0 0 340 560" aria-hidden="true"><use href="#ink-bamboo"/></svg>
-        <div class="drawer-head"><span>阅读设置</span><button id="settings-close" class="icon-btn">✕</button></div>
+        <div class="drawer-head">
+          <span>阅读设置</span>
+          <button id="settings-close" class="icon-btn close-btn" type="button" aria-label="关闭">✕</button>
+        </div>
         <div class="settings-body">
-          <label>主题
+          <div class="setting-group">
+            <span class="setting-label">纸面</span>
             <span class="theme-row">
-              <button data-theme="light" class="theme-btn theme-light">宣纸</button>
-              <button data-theme="sepia" class="theme-btn theme-sepia">青瓷</button>
-              <button data-theme="dark" class="theme-btn theme-dark">墨夜</button>
+              <button data-theme="light" class="theme-btn theme-light" type="button">暖白</button>
+              <button data-theme="sepia" class="theme-btn theme-sepia" type="button">素青</button>
+              <button data-theme="dark" class="theme-btn theme-dark" type="button">墨夜</button>
             </span>
-          </label>
+          </div>
+
           <div class="font-size-control">
             <div class="font-size-head">
-              <span>字号</span>
+              <span class="setting-label">字号</span>
               <span class="font-size-value"><span id="font-size-value">18</span><small> px</small></span>
             </div>
             <div class="font-size-row">
@@ -249,49 +195,45 @@
                   <option value="14"></option><option value="18"></option><option value="22"></option>
                   <option value="26"></option><option value="32"></option>
                 </datalist>
-                <div class="font-size-scale"><span>小 14</span><span>20</span><span>26</span><span>大 32</span></div>
+                <div class="font-size-scale"><span>14</span><span>20</span><span>26</span><span>32</span></div>
               </div>
-              <button id="font-size-inc" class="font-step-btn font-step-btn-big" type="button" title="增大字号" aria-label="增大字号">A＋</button>
+              <button id="font-size-inc" class="font-step-btn font-step-btn-big" type="button" title="增大字号" aria-label="增大字号">A+</button>
             </div>
             <div id="font-size-preview" class="font-size-preview">夜色漫过窗台，他翻开书，故事正好开始。Aa 123</div>
           </div>
-          <label>行距 <span id="line-height-label"></span>
+
+          <label class="setting-range">
+            <span class="setting-range-head"><span>行距</span><span id="line-height-label" class="mono-val"></span></span>
             <input id="line-height" type="range" min="1.4" max="2.4" step="0.1" />
           </label>
-          <label>页宽 <span id="page-width-label"></span>
+
+          <label class="setting-range">
+            <span class="setting-range-head"><span>页宽</span><span id="page-width-label" class="mono-val"></span></span>
             <input id="page-width" type="range" min="480" max="960" step="40" />
           </label>
-          <label>字体
+
+          <label class="setting-group">
+            <span class="setting-label">字体</span>
             <select id="font-family">
-              <option value="serif">宋体 / Serif</option>
-              <option value="sans">黑体 / Sans</option>
+              <option value="serif">衬线 / Source Serif</option>
+              <option value="sans">无衬线 / Inter</option>
               <option value="kai">楷体</option>
               <option value="system">系统默认</option>
             </select>
           </label>
+
           <label class="check-label settings-toggle">
             <input id="epub-book-styles" type="checkbox" checked />
-            <span>使用 EPUB 书内排版样式<small>开启后按书自带 CSS 排版（字号滑杆仍可整体缩放）；关闭则统一排版</small></span>
+            <span>使用 EPUB 书内排版样式<small>开启后保留书籍自带 CSS（字号滑杆仍可整体缩放）；关闭则统一排版</small></span>
           </label>
-          <label class="check-label settings-toggle">
-            <input id="flip-animation" type="checkbox" checked />
-            <span>仿真翻页<small>翻页时纸页弯曲成弧、以书脊为轴缓缓翻过，带纸面明暗与投影；关闭则平移翻页。系统开启「减少动态效果」时自动停用</small></span>
-          </label>
-          <div class="flip-speed-row" id="flip-speed-row">
-            <span class="flip-speed-label">翻页速度<small>舒缓如展卷，默认推荐；喜欢利落可调快</small></span>
-            <span class="flip-speed-btns" role="group" aria-label="翻页速度">
-              <button type="button" class="flip-speed-btn" data-flip-speed="gentle">舒缓</button>
-              <button type="button" class="flip-speed-btn" data-flip-speed="medium">适中</button>
-              <button type="button" class="flip-speed-btn" data-flip-speed="brisk">明快</button>
-            </span>
-          </div>
-          <p class="settings-note">设置会自动保存，下次打开继续生效。正文按当前窗口大小自动分页，一页恰好填满窗口、无需滑动；点页面左侧上一页、右侧下一页、中间显示/隐藏工具栏，左右滑动或键盘 ← → 同样翻页，Ctrl/Cmd+F 全文搜索，Ctrl/Cmd+D 添加书签。</p>
+
+          <p class="settings-note">设置自动保存。正文按窗口自动分页，点左侧上一页、右侧下一页、中间显隐工具栏；亦支持滑动、滚轮与 ← → 键。Ctrl/Cmd+F 搜索，Ctrl/Cmd+D 书签。</p>
         </div>
       </aside>
     </div>
 
-    <div id="drop-mask" class="drop-mask" hidden><span>松手，添一卷新书</span></div>
-    <div id="toast" class="toast" hidden></div>
+    <div id="drop-mask" class="drop-mask" hidden><span>松开以导入书籍</span></div>
+    <div id="toast" class="toast liquid-glass" hidden></div>
   </div>
   <script type="module" src="/src/main.js"></script>
 </body>
