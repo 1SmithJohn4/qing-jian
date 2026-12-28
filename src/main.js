@@ -93,6 +93,15 @@ function anyOverlayOpen() {
   return !els.tocOverlay.hidden || !els.settingsOverlay.hidden || !els.searchOverlay.hidden;
 }
 
+// 供 Android 原生返回手势/返回键调用：先关抽屉，再从阅读页回到书架，已在书架则交给系统退出
+window.handleAppBack = () => {
+  if (!els.settingsOverlay.hidden) { els.settingsOverlay.hidden = true; scheduleRepaginate(0); return true; }
+  if (!els.searchOverlay.hidden) { els.searchOverlay.hidden = true; return true; }
+  if (!els.tocOverlay.hidden) { els.tocOverlay.hidden = true; return true; }
+  if (!els.reader.hidden) { closeBook(); return true; }
+  return false;
+};
+
 async function coverToDataUrl(blob) {
   try {
     const bmp = await createImageBitmap(blob);
@@ -1247,8 +1256,9 @@ els.scroll.addEventListener('click', (e) => {
 
 // 鼠标悬停左右区域时显示边缘箭头提示（触摸设备无悬停，不影响点击）
 let hoverZone = '';
+const hasFineHoverPointer = window.matchMedia?.('(hover: hover) and (pointer: fine)');
 els.scroll.addEventListener('mousemove', (e) => {
-  if (e.pointerType === 'touch') return;
+  if (hasFineHoverPointer && !hasFineHoverPointer.matches) return;
   const rect = els.scroll.getBoundingClientRect();
   const zone = clickZone(e.clientX - rect.left, rect.width);
   if (zone === hoverZone) return;

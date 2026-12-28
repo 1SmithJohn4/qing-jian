@@ -119,7 +119,10 @@ body[data-theme="dark"] {
 }
 
 /* ---------------- Base Reset ---------------- */
-*, *::before, *::after { box-sizing: border-box; }
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
 html, body { margin: 0; padding: 0; height: 100%; }
 
 body {
@@ -131,7 +134,24 @@ body {
   transition: background 240ms ease, color 240ms ease;
 }
 
-button { font: inherit; color: inherit; cursor: pointer; }
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button,
+a,
+input,
+select,
+.book-card,
+.toc-item,
+.search-result,
+.bookmark-item {
+  -webkit-tap-highlight-color: transparent;
+}
 [hidden] { display: none !important; }
 
 ::selection { background: var(--accent-soft); color: var(--text); }
@@ -961,6 +981,10 @@ body[data-theme="dark"] .nav-btn:hover:not(:disabled) {
 .tap-edge-right { right: 8px; }
 #reader-view.hover-left .tap-edge-left,
 #reader-view.hover-right .tap-edge-right { opacity: 0.7; }
+
+@media (hover: none), (pointer: coarse) {
+  .tap-edge { display: none; }
+}
 
 /* Floating Page Indicator Pill (only visible in immersive mode to avoid duplicating bottom bar) */
 .page-indicator {
