@@ -134,8 +134,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "青简 $TAG" --generate-notes
+          if ! gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "$REPO" --title "青简 $TAG" --generate-notes
           fi
-          gh release upload "$TAG" release-assets/* --clobber
+          gh release upload "$TAG" release-assets/* -R "$REPO" --clobber
