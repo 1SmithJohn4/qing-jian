@@ -1,4 +1,4 @@
-# 青简 `1.0.5`
+# 青简 `1.0.6`
 
 > 暖白纸感与液态玻璃结合的轻量开源小说阅读器，支持 **EPUB / PDF / TXT**。
 
@@ -60,10 +60,10 @@ npm run android:sync   # 构建 Web 并同步到 Android 工程
 
 ## 版本同步与覆盖安装
 
-本项目使用**纯数字版本号**（如 `1.0.5`，无 `v` 前缀），并提供一键同步脚本：
+本项目使用**纯数字版本号**（如 `1.0.6`，无 `v` 前缀），并提供一键同步脚本：
 
 ```bash
-npm run version:bump -- 1.0.5
+npm run version:bump -- 1.0.6
 ```
 
 该脚本会自动校验纯数字格式，并同步更新：
@@ -71,7 +71,7 @@ npm run version:bump -- 1.0.5
 - `index.html` → 界面版本号显示
 - `android/app/build.gradle` → `versionName` 与自增 `versionCode`
 
-Android 发布包通过持久化 Release 密钥签名（密钥保存在 GitHub Actions Encrypted Secrets 中，不入库）。推送版本标签（如 `v1.0.5` 或 `1.0.5`）或在 Actions 页面手动运行工作流即可自动构建、签名并上传 `.apk` / `.exe` 至 Release 页面：
+Android 发布包通过持久化 Release 密钥签名（密钥保存在 GitHub Actions Encrypted Secrets 中，不入库）。推送版本标签（如 `v1.0.6` 或 `1.0.6`）或在 Actions 页面手动运行工作流即可自动构建、签名并上传 `.apk` / `.exe` 至 Release 页面：
 
 - 本地打包：`./gradlew assembleRelease`（在 `android/` 目录下执行，需设置 `ANDROID_KEYSTORE_*` 环境变量或提供本地 `android/keystore.properties`）
 - 云端打包：见 [.github/workflows/build.yml](.github/workflows/build.yml)

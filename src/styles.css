@@ -1097,6 +1097,34 @@ body[data-theme="dark"] .nav-btn:hover:not(:disabled) {
 .reader-content.fixed-mode { display: flex; align-items: center; justify-content: center; }
 .reader-content.fixed-mode .epub-fixed-wrap { flex: 0 0 auto; }
 
+/* Dark mode safeguard: override hardcoded #000 text and light heading fills in EPUB stylesheets */
+body[data-theme="dark"] .reader-content .epub-book,
+body[data-theme="dark"] .reader-content .epub-book p,
+body[data-theme="dark"] .reader-content .epub-book li,
+body[data-theme="dark"] .reader-content .epub-book span,
+body[data-theme="dark"] .reader-content .epub-book div,
+body[data-theme="dark"] .reader-content .epub-book h1,
+body[data-theme="dark"] .reader-content .epub-book h2,
+body[data-theme="dark"] .reader-content .epub-book h3,
+body[data-theme="dark"] .reader-content .epub-book h4 {
+  color: var(--text) !important;
+}
+body[data-theme="dark"] .reader-content .epub-book h1,
+body[data-theme="dark"] .reader-content .epub-book h2,
+body[data-theme="dark"] .reader-content .epub-book h3,
+body[data-theme="dark"] .reader-content .epub-book h4 {
+  background: var(--surface) !important;
+}
+body[data-theme="dark"] .reader-content .epub-book a {
+  color: var(--accent) !important;
+}
+body[data-theme="dark"] .reader-content .epub-book small,
+body[data-theme="dark"] .reader-content .epub-book .img-desc,
+body[data-theme="dark"] .reader-content .epub-book .seg-count,
+body[data-theme="dark"] .reader-content .epub-book .seg-meta {
+  color: var(--muted) !important;
+}
+
 /* Subtle Edge Hover Chevron */
 .tap-edge {
   position: absolute;

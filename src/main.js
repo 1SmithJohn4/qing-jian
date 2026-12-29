@@ -307,11 +307,25 @@ function currentChapterTitle() {
 async function showChapter(index, { anchorOffset = null, anchorRatio = null, atEnd = false, fragment = '' } = {}) {
   if (!current || current.book.format === 'pdf') return;
   clearTimeout(repaginateTimer);
-  index = Math.max(0, Math.min(index, totalChapters() - 1));
-  current.chapterIndex = index;
+  const targetIndex = Math.max(0, Math.min(index, totalChapters() - 1));
+  const hasExplicitPos = anchorOffset !== null && anchorOffset !== undefined
+    || anchorRatio !== null && anchorRatio !== undefined
+    || atEnd
+    || !!fragment;
+  const resolvedAnchorOffset = anchorOffset !== null && anchorOffset !== undefined
+    ? anchorOffset
+    : (hasExplicitPos ? null : 0);
+  // 切换章节时彻底清空上一章的分页状态，防止把上一章末尾的 anchorOffset 带入新章节
+  current.chapterIndex = targetIndex;
+  current.pageIndex = 0;
+  current.pageCount = 1;
+  current.pageStartOffsets = [0];
+  current.chapterPlainText = '';
+  current.anchorOffset = resolvedAnchorOffset ?? 0;
   current.fixedViewport = null;
   const token = ++current.chapterToken;
   highlightsCtrl.hideBar();
+  index = targetIndex;
   let flow = null;
   if (current.book.format === 'txt') {
     bookStyleEl.textContent = '';
@@ -372,7 +386,7 @@ async function showChapter(index, { anchorOffset = null, anchorRatio = null, atE
   if (token !== current.chapterToken) return;
   await nextFrame();
   if (token !== current.chapterToken) return;
-  layoutPages({ anchorOffset, anchorRatio, atEnd, fragment });
+  layoutPages({ anchorOffset: resolvedAnchorOffset, anchorRatio, atEnd, fragment });
   if (document.fonts && document.fonts.status === 'loading') {
     document.fonts.ready.then(() => { if (token === current.chapterToken) scheduleRepaginate(60); });
   }
