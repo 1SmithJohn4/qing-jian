@@ -12,7 +12,8 @@ import { SAMPLE_TITLE, SAMPLE_TEXT } from './sample.js';
 
 const SHELF_SORT_KEY = 'novel-reader-shelf-sort';
 const SHELF_ORDER_KEY = 'novel-reader-shelf-order';
-const LONG_PRESS_MS = 360;
+const LONG_PRESS_MS = 280;
+const DRAG_CANCEL_SLOP = 14;
 
 function formatOf(file) {
   const ext = (file.name.split('.').pop() || '').toLowerCase();
@@ -157,7 +158,6 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
   async function render() {
     if (shelfDrag) {
       clearDragTimer();
-      releaseGridCapture(shelfDrag.pointerId);
       shelfDrag = null;
       els.grid.classList.remove('is-sorting');
     }
@@ -173,6 +173,7 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
     if (sortSel) sortSel.value = shelfSortMode;
     els.grid.innerHTML = '';
     const hasFilter = !!(shelfFilterQuery.trim() || shelfFilterStatus !== 'all');
+    const canReorder = !hasFilter && books.length >= 2;
     els.empty.hidden = books.length > 0;
     if (!els.empty.hidden && rawBooks.length > 0 && hasFilter) {
       els.empty.querySelector('.empty-title').textContent = '没有匹配的书籍';
@@ -196,6 +197,9 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
       const unitLabel = formatBookProgress(book);
       const tone = coverToneForTitle(book.title);
       const coverStyle = book.cover ? '' : ` style="--cover-bg:${tone.bg};--cover-fg:${tone.fg};--cover-accent:${tone.accent}"`;
+      const handleHtml = canReorder
+        ? `<button class="book-drag-handle" type="button" title="拖动排序" aria-label="拖动排序"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="3" r="1.1"/><circle cx="9.5" cy="3" r="1.1"/><circle cx="4.5" cy="7" r="1.1"/><circle cx="9.5" cy="7" r="1.1"/><circle cx="4.5" cy="11" r="1.1"/><circle cx="9.5" cy="11" r="1.1"/></svg></button>`
+        : '';
       card.innerHTML = `
         <div class="book-cover${book.cover ? ' has-cover' : ''}"${coverStyle}>${book.cover ? `<img alt="封面" src="${book.cover}" draggable="false">` : `<span class="cover-title"></span>`}</div>
         <div class="book-meta">
@@ -207,7 +211,7 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
             <span class="tag-status">${pct <= 0 ? '未读' : pct >= 100 ? '已读完' : `${pct}%`}</span>
           </div>
         </div>
-        <button class="book-delete" type="button" title="删除" aria-label="删除">✕</button>`;
+        <button class="book-delete" type="button" title="删除" aria-label="删除">✕</button>${handleHtml}`;
       card.querySelector('.book-title').textContent = book.title;
       const coverTitle = card.querySelector('.cover-title');
       if (coverTitle) coverTitle.textContent = book.title;
@@ -216,6 +220,10 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
         if (Date.now() < suppressCardClickUntil) return;
         openBook(book);
       });
+      const dragHandle = card.querySelector('.book-drag-handle');
+      if (dragHandle) {
+        dragHandle.addEventListener('click', (e) => e.stopPropagation());
+      }
       card.querySelector('.book-delete').addEventListener('click', async (e) => {
         e.stopPropagation();
         if (confirm(`确定删除《${book.title}》吗？阅读进度、书签与笔记也会一并删除。`)) {
@@ -243,19 +251,11 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
     shelfDrag.card.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.025)`;
   }
 
-  function releaseGridCapture(pointerId) {
-    if (pointerId === undefined || pointerId === null) return;
-    try {
-      if (els.grid.hasPointerCapture?.(pointerId)) els.grid.releasePointerCapture(pointerId);
-    } catch { /* ignore */ }
-  }
-
   function finishDrag(cancelled = false) {
     if (!shelfDrag) return;
     const state = shelfDrag;
     shelfDrag = null;
     clearDragTimer();
-    releaseGridCapture(state.pointerId);
     if (!state.active) return;
     els.grid.classList.remove('is-sorting');
     state.card.classList.remove('dragging');
@@ -290,12 +290,25 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
     localStorage.setItem('novel-reader-sample-seeded', '1');
   }
 
+  function activateDrag(state) {
+    if (shelfDrag !== state || !state.card.isConnected || state.active) return;
+    clearDragTimer();
+    state.active = true;
+    els.grid.classList.add('is-sorting');
+    state.card.classList.add('dragging');
+    // 在应用 .dragging 样式（含负边距）后再记录基准偏移，避免起拖跳动
+    state.startOffsetLeft = state.card.offsetLeft;
+    state.startOffsetTop = state.card.offsetTop;
+    navigator.vibrate?.(18);
+    updateDragTransform();
+  }
+
   function handleDragMove(e) {
     if (!shelfDrag || e.pointerId !== shelfDrag.pointerId) return;
     shelfDrag.curX = e.clientX;
     shelfDrag.curY = e.clientY;
     if (!shelfDrag.active) {
-      if (Math.hypot(e.clientX - shelfDrag.startX, e.clientY - shelfDrag.startY) > 8) {
+      if (Math.hypot(e.clientX - shelfDrag.startX, e.clientY - shelfDrag.startY) > DRAG_CANCEL_SLOP) {
         clearDragTimer();
         shelfDrag = null;
       }
@@ -342,6 +355,7 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
       if (shelfFilterQuery.trim() || shelfFilterStatus !== 'all') return;
       const card = e.target.closest('.book-card');
       if (!card || els.grid.querySelectorAll('.book-card').length < 2) return;
+      const viaHandle = Boolean(e.target.closest('.book-drag-handle'));
       const state = {
         card, pointerId: e.pointerId,
         startX: e.clientX, startY: e.clientY,
@@ -351,24 +365,18 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
         startOrder: [...els.grid.querySelectorAll('.book-card')].map((el) => el.dataset.bookId).join('|'),
       };
       shelfDrag = state;
-      state.timer = setTimeout(() => {
-        if (shelfDrag !== state || !card.isConnected) return;
-        state.active = true;
-        els.grid.classList.add('is-sorting');
-        card.classList.add('dragging');
-        // 在应用 .dragging 样式（含负边距）后再记录基准偏移，避免起拖跳动
-        state.startOffsetLeft = card.offsetLeft;
-        state.startOffsetTop = card.offsetTop;
-        // 捕获在不会被 insertBefore 重排移除的父容器 els.grid 上，防止捕获丢失
-        try { els.grid.setPointerCapture?.(state.pointerId); } catch { /* ignore */ }
-        navigator.vibrate?.(18);
-        updateDragTransform();
-      }, LONG_PRESS_MS);
+      if (viaHandle) {
+        // 手柄自带 touch-action: none，按下即刻起拖，不受 Android WebView 滚动/长按取消影响
+        e.preventDefault();
+        activateDrag(state);
+        return;
+      }
+      state.timer = setTimeout(() => activateDrag(state), LONG_PRESS_MS);
     });
 
     window.addEventListener('pointermove', handleDragMove);
-    els.grid.addEventListener('touchmove', (e) => {
-      if (shelfDrag?.active) e.preventDefault();
+    window.addEventListener('touchmove', (e) => {
+      if (shelfDrag?.active && e.cancelable) e.preventDefault();
     }, { passive: false });
     window.addEventListener('pointerup', (e) => {
       if (shelfDrag && e.pointerId === shelfDrag.pointerId) finishDrag(false);
@@ -376,11 +384,8 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
     window.addEventListener('pointercancel', (e) => {
       if (shelfDrag && e.pointerId === shelfDrag.pointerId) finishDrag(false);
     });
-    els.grid.addEventListener('lostpointercapture', (e) => {
-      if (shelfDrag && shelfDrag.active && e.pointerId === shelfDrag.pointerId) finishDrag(false);
-    });
-    window.addEventListener('touchend', () => {
-      if (shelfDrag) finishDrag(false);
+    window.addEventListener('touchend', (e) => {
+      if (shelfDrag && (!e.touches || e.touches.length === 0)) finishDrag(false);
     }, { passive: true });
     window.addEventListener('touchcancel', () => {
       if (shelfDrag) finishDrag(false);
@@ -390,6 +395,9 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
     });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden' && shelfDrag) finishDrag(false);
+    });
+    document.addEventListener('selectstart', (e) => {
+      if (shelfDrag?.active) e.preventDefault();
     });
     els.grid.addEventListener('contextmenu', (e) => {
       if (e.target.closest('.book-card') && (shelfDrag?.active || shelfDrag?.timer)) {

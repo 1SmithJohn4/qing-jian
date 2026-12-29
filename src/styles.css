@@ -570,7 +570,7 @@ body[data-theme="dark"] .book-card.dragging {
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding-right: 26px;
+  padding-right: 34px;
 }
 
 .book-title {
@@ -682,6 +682,45 @@ body[data-theme="dark"] .book-card.dragging {
 .book-delete:hover {
   color: var(--accent);
   background: var(--accent-soft);
+}
+
+.book-drag-handle {
+  position: absolute;
+  top: 56px;
+  right: 0;
+  width: 32px;
+  height: 44px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.35;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: opacity 160ms ease, color 160ms ease, background 160ms ease;
+}
+
+.book-card:hover .book-drag-handle,
+.book-drag-handle:focus-visible {
+  opacity: 0.85;
+}
+
+.book-card.dragging .book-drag-handle {
+  color: var(--accent);
+  opacity: 1;
+  cursor: grabbing;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .book-drag-handle {
+    opacity: 0.55;
+  }
 }
 
 .shelf-empty {
