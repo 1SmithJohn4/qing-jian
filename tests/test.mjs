@@ -471,4 +471,96 @@ const { dateKey, normalizeStats, addReadingSeconds, formatDuration,
   ok('阅读时长统计：按日/按书累加、连续天数、7 日统计、时长格式化与过期清理');
 }
 
+/* ---- 书架筛选、去重与封面配色 ---- */
+console.log('书架增强:');
+const { coverToneForTitle, filterBooks, findDuplicateBook } = await import('../src/shelf.js');
+{
+  const tone1 = coverToneForTitle('灯塔与信');
+  const tone2 = coverToneForTitle('灯塔与信');
+  assert.deepStrictEqual(tone1, tone2);
+  assert.match(tone1.bg, /^#[0-9A-Fa-f]{6}$/);
+  assert.match(tone1.accent, /^#[0-9A-Fa-f]{6}$/);
+
+  const lib = [
+    { id: '1', title: '灯塔与信', author: '示例', format: 'txt', size: 1024, fingerprint: 'aaa', progress: { percent: 0 } },
+    { id: '2', title: '三体', author: '刘慈欣', format: 'epub', size: 2048, fingerprint: 'bbb', progress: { percent: 45 } },
+    { id: '3', title: '沙丘', author: 'Frank', format: 'pdf', size: 4096, fingerprint: '', progress: { percent: 100 } },
+  ];
+  assert.deepStrictEqual(filterBooks(lib, { status: 'all' }).map((b) => b.id), ['1', '2', '3']);
+  assert.deepStrictEqual(filterBooks(lib, { status: 'unread' }).map((b) => b.id), ['1']);
+  assert.deepStrictEqual(filterBooks(lib, { status: 'reading' }).map((b) => b.id), ['2']);
+  assert.deepStrictEqual(filterBooks(lib, { status: 'done' }).map((b) => b.id), ['3']);
+  assert.deepStrictEqual(filterBooks(lib, { query: '刘慈欣' }).map((b) => b.id), ['2']);
+  assert.deepStrictEqual(filterBooks(lib, { query: 'frank' }).map((b) => b.id), ['3']);
+
+  assert.strictEqual(findDuplicateBook(lib, { title: '换名', format: 'epub', size: 999, fingerprint: 'bbb' })?.id, '2');
+  assert.strictEqual(findDuplicateBook(lib, { title: '沙丘', format: 'pdf', size: 4096, fingerprint: '' })?.id, '3');
+  assert.strictEqual(findDuplicateBook(lib, { title: '新书', format: 'txt', size: 1024, fingerprint: 'zzz' }), null);
+  ok('封面配色稳定性、状态/关键词筛选与导入去重检测');
+}
+
+/* ---- 繁转简 ---- */
+console.log('繁转简:');
+const { toSimplified } = await import('../src/zh-convert.js');
+{
+  assert.strictEqual(toSimplified('這是一本書，裡面寫滿了風雨與歸途。'), '这是一本书，里面写满了风雨与归途。');
+  assert.strictEqual(toSimplified('Hello 123 · 靜心閱讀！'), 'Hello 123 · 静心阅读！');
+  assert.strictEqual(toSimplified(''), '');
+  ok('离线繁转简：常见小说繁体字转换，保留英文数字与标点');
+}
+
+/* ---- 本地备份 ---- */
+console.log('本地备份:');
+const { buildBackupPayload, parseBackupPayload } = await import('../src/backup.js');
+{
+  const payload = buildBackupPayload({
+    appVersion: '1.0.3',
+    settings: { theme: 'sepia', fontSize: 20 },
+    shelfSort: 'custom',
+    shelfOrder: ['b1', 'b2'],
+    readingStats: { totalSeconds: 120, daily: { '2026-12-28': 120 }, books: { b1: 120 } },
+    bookmarks: [{ id: 'm1', bookId: 'b1', excerpt: '灯塔亮了' }],
+    highlights: [{ id: 'h1', bookId: 'b1', chapterIndex: 2, chapterTitle: '第一章', startOffset: 5, endOffset: 10, text: '灯塔亮了。', note: '开篇意象', color: 'sage', createdAt: 1000 }],
+  });
+  const parsed = parseBackupPayload(JSON.stringify(payload));
+  assert.strictEqual(parsed.settings.theme, 'sepia');
+  assert.strictEqual(parsed.shelfSort, 'custom');
+  assert.deepStrictEqual(parsed.shelfOrder, ['b1', 'b2']);
+  assert.strictEqual(parsed.readingStats.totalSeconds, 120);
+  assert.strictEqual(parsed.bookmarks.length, 1);
+  assert.strictEqual(parsed.highlights.length, 1);
+  assert.strictEqual(parsed.highlights[0].color, 'sage');
+  // 兼容旧版 v1 无 highlights 字段的备份
+  const v1 = parseBackupPayload(JSON.stringify({ schema: 'qing-jian-backup', bookmarks: [] }));
+  assert.deepStrictEqual(v1.highlights, []);
+  assert.throws(() => parseBackupPayload('{bad json'), /JSON/);
+  assert.throws(() => parseBackupPayload('{"schema":"other"}'), /青简/);
+  ok('本地 JSON 备份：序列化、恢复校验、v1 兼容与损坏文件拦截');
+}
+
+/* ---- 正文划线摘录 / 批注 ---- */
+console.log('划线批注:');
+const { normalizeHighlight, normalizeHighlightColor, formatHighlightsMarkdown } = await import('../src/highlights.js');
+{
+  assert.strictEqual(normalizeHighlightColor('invalid'), 'amber');
+  assert.strictEqual(normalizeHighlightColor('rose'), 'rose');
+  assert.strictEqual(normalizeHighlight({ id: 'x', bookId: 'b', text: '  ' }), null);
+  const h = normalizeHighlight({
+    id: 'h1', bookId: 'b1', chapterIndex: 1, chapterTitle: '第一章 雾中的灯',
+    startOffset: 12, endOffset: 24, text: '灯塔在雾里亮了起来。', note: '伏笔', color: 'slate', createdAt: 100,
+  });
+  assert.strictEqual(h.color, 'slate');
+  assert.strictEqual(h.note, '伏笔');
+  const md = formatHighlightsMarkdown('灯塔与信', [
+    h,
+    { id: 'h2', bookId: 'b1', chapterIndex: 0, chapterTitle: '卷首', startOffset: 0, endOffset: 5, text: '序言句子。', note: '', color: 'amber', createdAt: 50 },
+  ]);
+  assert.ok(md.includes('# 《灯塔与信》读书笔记'));
+  assert.ok(md.includes('## 卷首'));
+  assert.ok(md.includes('> 灯塔在雾里亮了起来。'));
+  assert.ok(md.includes('批注：伏笔'));
+  assert.ok(md.indexOf('## 卷首') < md.indexOf('## 第一章 雾中的灯'));
+  ok('划线批注：色板兜底、字段规范化与 Markdown 分章导出');
+}
+
 console.log(`\n全部 ${passed} 项测试通过 ✅`);

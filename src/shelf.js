@@ -1,10 +1,79 @@
-// 书架排序与自定义拖拽重排纯逻辑（无 DOM 依赖，可单元测试）
+// 书架排序、筛选、封面配色与章节进度纯逻辑（无 DOM 依赖，可单元测试）
 
 export const SHELF_SORT_MODES = ['recent', 'added', 'title', 'custom'];
+export const SHELF_STATUS_FILTERS = ['all', 'reading', 'unread', 'done'];
+
+// 低饱和度纸感/水墨默认封面色板（保持暖白克制美学）
+export const COVER_PALETTES = [
+  { bg: '#26343A', fg: '#F4F2EC', accent: '#C87A5C' }, // 墨青
+  { bg: '#4A3C35', fg: '#F5F2EC', accent: '#D08B6B' }, // 赭灰
+  { bg: '#2F3D36', fg: '#F3F2EC', accent: '#C48466' }, // 苍绿
+  { bg: '#2E3442', fg: '#F3F2EC', accent: '#CB8265' }, // 靛灰
+  { bg: '#473133', fg: '#F5F2EC', accent: '#D48A6E' }, // 绛棕
+  { bg: '#32312E', fg: '#F4F2EC', accent: '#D97757' }, // 砚灰
+];
+
+/** 根据书名稳定生成默认封面配色 */
+export function coverToneForTitle(title) {
+  const s = String(title || '');
+  let hash = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    hash ^= s.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const idx = Math.abs(hash) % COVER_PALETTES.length;
+  return COVER_PALETTES[idx];
+}
 
 /** 任意输入（旧设置/损坏值）→ 合法排序模式，默认 recent */
 export function normalizeShelfSort(mode) {
   return SHELF_SORT_MODES.includes(mode) ? mode : 'recent';
+}
+
+/** 任意输入 → 合法状态筛选 */
+export function normalizeShelfStatus(status) {
+  return SHELF_STATUS_FILTERS.includes(status) ? status : 'all';
+}
+
+/** 书籍阅读状态分类 */
+export function bookReadStatus(book) {
+  const pct = Math.round(Number(book?.progress?.percent) || 0);
+  if (pct >= 100) return 'done';
+  if (pct > 0) return 'reading';
+  return 'unread';
+}
+
+/** 按关键词与阅读状态筛选书籍 */
+export function filterBooks(books, { query = '', status = 'all' } = {}) {
+  const list = Array.isArray(books) ? books : [];
+  const q = String(query || '').trim().toLowerCase();
+  const st = normalizeShelfStatus(status);
+  return list.filter((book) => {
+    if (st !== 'all' && bookReadStatus(book) !== st) return false;
+    if (!q) return true;
+    const title = String(book?.title || '').toLowerCase();
+    const author = String(book?.author || '').toLowerCase();
+    return title.includes(q) || author.includes(q);
+  });
+}
+
+/** 导入去重检测：优先按内容指纹，其次按格式+大小+书名 */
+export function findDuplicateBook(books, candidate) {
+  if (!Array.isArray(books) || !candidate) return null;
+  const fp = candidate.fingerprint || '';
+  if (fp) {
+    const byFp = books.find((b) => b.fingerprint && b.fingerprint === fp);
+    if (byFp) return byFp;
+  }
+  const title = String(candidate.title || '').trim();
+  const size = Number(candidate.size) || 0;
+  const format = candidate.format || '';
+  if (size > 0 && format) {
+    return books.find(
+      (b) => b.format === format && Number(b.size) === size && String(b.title || '').trim() === title,
+    ) || null;
+  }
+  return null;
 }
 
 /** 按模式排序书籍列表（不修改原数组） */

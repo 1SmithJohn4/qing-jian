@@ -8,7 +8,8 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2716%27%20fill%3D%27%23141413%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%2716%27%20width%3D%2732%27%20height%3D%2732%27%20rx%3D%276%27%20fill%3D%27none%27%20stroke%3D%27%23FAF9F5%27%20stroke-width%3D%272.5%27%2F%3E%3Ccircle%20cx%3D%2742%27%20cy%3D%2742%27%20r%3D%274%27%20fill%3D%27%23D97757%27%2F%3E%3C%2Fsvg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400&display=swap" rel="stylesheet" /></noscript>
 </head>
 <body>
   <!-- Liquid Glass SVG 折射滤镜（Chromium 生效；Safari / Firefox 自动回退至磨砂玻璃） -->
@@ -30,7 +31,7 @@
           <div class="brand-text">
             <h1>
               <span class="brand-title">青简</span>
-              <span class="version-tag">1.0.3</span>
+              <span class="version-tag">1.0.4</span>
             </h1>
             <p class="brand-sub">静心阅读 · EPUB / PDF / TXT</p>
           </div>
@@ -59,6 +60,16 @@
             <option value="title">书名</option>
             <option value="custom">自定义</option>
           </select>
+        </div>
+      </div>
+
+      <div id="shelf-filter-bar" class="shelf-filter-bar" hidden>
+        <input id="shelf-search" class="shelf-search-input" type="search" placeholder="筛选书名或作者…" autocomplete="off" aria-label="筛选书架书籍" />
+        <div class="shelf-status-tabs" role="tablist" aria-label="阅读状态筛选">
+          <button class="shelf-status-tab active" data-status="all" type="button">全部</button>
+          <button class="shelf-status-tab" data-status="reading" type="button">在读</button>
+          <button class="shelf-status-tab" data-status="unread" type="button">未读</button>
+          <button class="shelf-status-tab" data-status="done" type="button">已读完</button>
         </div>
       </div>
 
@@ -116,8 +127,30 @@
 
       <div id="tap-edge-left" class="tap-edge tap-edge-left" aria-hidden="true">‹</div>
       <div id="tap-edge-right" class="tap-edge tap-edge-right" aria-hidden="true">›</div>
-      <div id="page-indicator" class="page-indicator liquid-glass" aria-hidden="true" hidden></div>
+      <div id="reader-dimmer" class="reader-dimmer" aria-hidden="true"></div>
+      <div id="page-indicator" class="page-indicator" aria-hidden="true" hidden></div>
       <div id="tap-hint" class="tap-hint liquid-glass" hidden>左侧上一页 · 右侧下一页 · 中间显隐工具栏</div>
+
+      <!-- 选区悬浮玻璃工具条（划线 / 批注 / 复制） -->
+      <div id="selection-bar" class="selection-bar liquid-glass" hidden role="toolbar" aria-label="文本操作">
+        <div class="hl-bar-row">
+          <button class="hl-swatch hl-swatch-amber" data-color="amber" type="button" title="暖黄划线" aria-label="暖黄划线"></button>
+          <button class="hl-swatch hl-swatch-sage" data-color="sage" type="button" title="青灰划线" aria-label="青灰划线"></button>
+          <button class="hl-swatch hl-swatch-slate" data-color="slate" type="button" title="雾蓝划线" aria-label="雾蓝划线"></button>
+          <button class="hl-swatch hl-swatch-rose" data-color="rose" type="button" title="淡陶划线" aria-label="淡陶划线"></button>
+          <span class="hl-bar-sep" aria-hidden="true"></span>
+          <button id="hl-note-btn" class="hl-action-btn" type="button">批注</button>
+          <button id="hl-copy-btn" class="hl-action-btn" type="button">复制</button>
+          <button id="hl-delete-btn" class="hl-action-btn hl-delete-btn" type="button" hidden>删除</button>
+        </div>
+        <div id="hl-note-box" class="hl-note-box" hidden>
+          <input id="hl-note-input" type="text" placeholder="写下此刻的想法…" autocomplete="off" />
+          <div class="hl-note-actions">
+            <button id="hl-note-cancel" class="hl-note-btn" type="button">取消</button>
+            <button id="hl-note-save" class="hl-note-btn hl-note-save" type="button">保存</button>
+          </div>
+        </div>
+      </div>
 
       <!-- 悬浮液态玻璃底部操作坞（参照番茄小说两段式布局：进度条 + 四宫格操作） -->
       <footer class="reader-dock liquid-glass">
@@ -185,11 +218,13 @@
           <span class="drawer-tabs">
             <button id="tab-toc" class="drawer-tab active" type="button">目录</button>
             <button id="tab-bookmarks" class="drawer-tab" type="button">书签</button>
+            <button id="tab-highlights" class="drawer-tab" type="button">笔记</button>
           </span>
           <button id="toc-close" class="icon-btn close-btn" type="button" aria-label="关闭">✕</button>
         </div>
         <nav id="toc-list" class="toc-list"></nav>
         <div id="bookmark-list" class="bookmark-list" hidden></div>
+        <div id="highlights-list" class="bookmark-list" hidden></div>
       </aside>
     </div>
 
@@ -234,6 +269,7 @@
               <button data-theme="light" class="theme-btn theme-light" type="button">暖白</button>
               <button data-theme="sepia" class="theme-btn theme-sepia" type="button">素青</button>
               <button data-theme="dark" class="theme-btn theme-dark" type="button">墨夜</button>
+              <button data-theme="auto" class="theme-btn theme-auto" type="button">系统</button>
             </span>
           </div>
 
@@ -261,6 +297,16 @@
             <input id="line-height" type="range" min="1.4" max="2.4" step="0.1" />
           </label>
 
+          <label class="setting-range">
+            <span class="setting-range-head"><span>段距</span><span id="paragraph-spacing-label" class="mono-val"></span></span>
+            <input id="paragraph-spacing" type="range" min="0.2" max="1.6" step="0.1" />
+          </label>
+
+          <label class="setting-range">
+            <span class="setting-range-head"><span>阅读亮度</span><span id="reader-brightness-label" class="mono-val"></span></span>
+            <input id="reader-brightness" type="range" min="55" max="100" step="5" />
+          </label>
+
           <label class="setting-group">
             <span class="setting-label">字体</span>
             <select id="font-family">
@@ -271,10 +317,49 @@
             </select>
           </label>
 
+          <div class="settings-divider" aria-hidden="true"></div>
+
+          <label class="check-label settings-toggle">
+            <input id="first-line-indent" type="checkbox" checked />
+            <span>首行缩进<small>统一排版模式下每段首行空两格</small></span>
+          </label>
+
+          <label class="check-label settings-toggle">
+            <input id="to-simplified" type="checkbox" />
+            <span>繁转简显示<small>仅在阅读展示时将常见繁体字转为简体，不改原书</small></span>
+          </label>
+
           <label class="check-label settings-toggle">
             <input id="epub-book-styles" type="checkbox" checked />
             <span>使用 EPUB 书内排版样式<small>开启后保留书籍自带 CSS（字号滑杆仍可整体缩放）；关闭则统一排版</small></span>
           </label>
+
+          <label class="check-label settings-toggle">
+            <input id="pdf-night-invert" type="checkbox" checked />
+            <span>墨夜下反色 PDF<small>深色纸面下柔和反色，缓解白底刺眼</small></span>
+          </label>
+
+          <label class="check-label settings-toggle">
+            <input id="keep-screen-on" type="checkbox" checked />
+            <span>阅读时屏幕常亮<small>避免长章节阅读中途自动息屏</small></span>
+          </label>
+
+          <label class="check-label settings-toggle">
+            <input id="volume-turn" type="checkbox" checked />
+            <span>音量键翻页<small>Android 端阅读时按音量下/上键翻页</small></span>
+          </label>
+
+          <div class="settings-divider" aria-hidden="true"></div>
+
+          <div class="setting-group">
+            <span class="setting-label">本地数据备份</span>
+            <div class="backup-row">
+              <button id="backup-export-btn" class="backup-btn" type="button">导出备份</button>
+              <button id="backup-import-btn" class="backup-btn" type="button">导入备份</button>
+              <input id="backup-file-input" type="file" accept=".json,application/json" hidden />
+            </div>
+            <span class="backup-hint">含设置、排序、阅读时长与书签，不含书籍本体文件。</span>
+          </div>
         </div>
       </aside>
     </div>

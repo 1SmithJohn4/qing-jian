@@ -2,9 +2,9 @@
 // 若环境不支持 IndexedDB（如某些 file:// 场景），降级为内存存储并给出标记。
 
 const DB_NAME = 'novel-reader';
-const DB_VERSION = 2; // v2 新增 bookmarks 书签表
+const DB_VERSION = 3; // v2 新增 bookmarks；v3 新增 highlights 划线批注表
 let dbPromise = null;
-let memoryFallback = null; // {books:Map, files:Map, bookmarks:Map}
+let memoryFallback = null; // {books:Map, files:Map, bookmarks:Map, highlights:Map}
 
 function openDb() {
   if (dbPromise) return dbPromise;
@@ -20,12 +20,18 @@ function openDb() {
         const store = db.createObjectStore('bookmarks', { keyPath: 'id' });
         store.createIndex('bookId', 'bookId', { unique: false });
       }
+      if (!db.objectStoreNames.contains('highlights')) {
+        const hlStore = db.createObjectStore('highlights', { keyPath: 'id' });
+        hlStore.createIndex('bookId', 'bookId', { unique: false });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => resolve(null);
     req.onblocked = () => resolve(null);
   }).then((db) => {
-    if (!db && !memoryFallback) memoryFallback = { books: new Map(), files: new Map(), bookmarks: new Map() };
+    if (!db && !memoryFallback) {
+      memoryFallback = { books: new Map(), files: new Map(), bookmarks: new Map(), highlights: new Map() };
+    }
     return db;
   });
   return dbPromise;
@@ -86,14 +92,19 @@ export async function deleteBook(id) {
   if (db) {
     await tx(db, 'books', 'readwrite', (s) => s.delete(id));
     await tx(db, 'files', 'readwrite', (s) => s.delete(id));
-    // 一并清理该书的书签
+    // 一并清理该书的书签与划线批注
     const marks = await listBookmarks(id);
     for (const m of marks) await tx(db, 'bookmarks', 'readwrite', (s) => s.delete(m.id));
+    const hls = await listHighlights(id);
+    for (const h of hls) await tx(db, 'highlights', 'readwrite', (s) => s.delete(h.id));
   } else {
     memoryFallback.books.delete(id);
     memoryFallback.files.delete(id);
     for (const [mid, m] of memoryFallback.bookmarks) {
       if (m.bookId === id) memoryFallback.bookmarks.delete(mid);
+    }
+    for (const [hid, h] of memoryFallback.highlights) {
+      if (h.bookId === id) memoryFallback.highlights.delete(hid);
     }
   }
 }
@@ -131,6 +142,41 @@ export async function deleteBookmark(id) {
   const db = await openDb();
   if (db) await tx(db, 'bookmarks', 'readwrite', (s) => s.delete(id));
   else memoryFallback.bookmarks.delete(id);
+}
+
+/* ---------------- 正文划线摘录 / 批注（本地持久化） ---------------- */
+// highlight: {id, bookId, chapterIndex, chapterTitle, startOffset, endOffset,
+//             text, note, color, createdAt}
+
+export async function listHighlights(bookId) {
+  const db = await openDb();
+  let items;
+  if (db) {
+    items = await new Promise((resolve, reject) => {
+      const t = db.transaction('highlights', 'readonly');
+      const req = bookId
+        ? t.objectStore('highlights').index('bookId').getAll(bookId)
+        : t.objectStore('highlights').getAll();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  } else {
+    items = [...memoryFallback.highlights.values()].filter((h) => !bookId || h.bookId === bookId);
+  }
+  return items.sort((a, b) => (a.chapterIndex - b.chapterIndex) || (a.startOffset - b.startOffset) || (b.createdAt - a.createdAt));
+}
+
+export async function saveHighlight(hl) {
+  const db = await openDb();
+  if (db) await tx(db, 'highlights', 'readwrite', (s) => s.put(hl));
+  else memoryFallback.highlights.set(hl.id, hl);
+  return hl;
+}
+
+export async function deleteHighlight(id) {
+  const db = await openDb();
+  if (db) await tx(db, 'highlights', 'readwrite', (s) => s.delete(id));
+  else memoryFallback.highlights.delete(id);
 }
 
 export function newId() {
