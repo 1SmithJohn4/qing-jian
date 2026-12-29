@@ -6,6 +6,9 @@ import { clampFontSize, stepFontSize, clickZone, isDragDistance, FONT_SIZE_MIN, 
   pageCountFromScrollWidth, clampPage, pageForX, turnPageTarget, pageForOffset,
   ratioToOffset, offsetToRatio, migrateProgress, swipeDirection } from './paging.js';
 import { searchUnits, findMatches, joinPdfTextItems, itemsForMatch, makeExcerpt, SEARCH_RESULT_LIMIT, SEARCH_PAGE_SIZE, nextSearchRenderCount } from './search.js';
+import { normalizeShelfSort, sortBooks, formatBookProgress } from './shelf.js';
+import { IDLE_TIMEOUT_MS, MAX_TICK_SECONDS, normalizeStats, addReadingSeconds, pruneOldDaily,
+  formatDuration, last7Days, weekSeconds, todaySeconds, streakDays } from './stats.js';
 import { SAMPLE_TITLE, SAMPLE_TEXT } from './sample.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,7 +20,7 @@ const els = {
   chapterBar: $('chapter-bar'), chapterSlider: $('chapter-slider'),
   prev: $('prev-btn'), next: $('next-btn'),
   tocOverlay: $('toc-overlay'), tocList: $('toc-list'), bookmarkList: $('bookmark-list'),
-  settingsOverlay: $('settings-overlay'), searchOverlay: $('search-overlay'),
+  settingsOverlay: $('settings-overlay'), searchOverlay: $('search-overlay'), statsOverlay: $('stats-overlay'),
   toast: $('toast'), dropMask: $('drop-mask'), tapHint: $('tap-hint'), pageIndicator: $('page-indicator'),
 };
 // 书内样式注入点（内容已作用域隔离到 .epub-book，见 css-scope.js）
@@ -90,11 +93,12 @@ function formatOf(file) {
 }
 function baseName(name) { return name.replace(/\.[^.]+$/, ''); }
 function anyOverlayOpen() {
-  return !els.tocOverlay.hidden || !els.settingsOverlay.hidden || !els.searchOverlay.hidden;
+  return !els.tocOverlay.hidden || !els.settingsOverlay.hidden || !els.searchOverlay.hidden || !els.statsOverlay.hidden;
 }
 
 // 供 Android 原生返回手势/返回键调用：先关抽屉，再从阅读页回到书架，已在书架则交给系统退出
 window.handleAppBack = () => {
+  if (!els.statsOverlay.hidden) { els.statsOverlay.hidden = true; return true; }
   if (!els.settingsOverlay.hidden) { els.settingsOverlay.hidden = true; scheduleRepaginate(0); return true; }
   if (!els.searchOverlay.hidden) { els.searchOverlay.hidden = true; return true; }
   if (!els.tocOverlay.hidden) { els.tocOverlay.hidden = true; return true; }
@@ -167,27 +171,52 @@ async function importFiles(files) {
   else toast(`已导入 ${ok} 本书`);
 }
 
-/* ---------------- 书架 ---------------- */
+/* ---------------- 书架（支持排序方式切换 + 长按拖拽排序） ---------------- */
+const SHELF_SORT_KEY = 'novel-reader-shelf-sort';
+const SHELF_ORDER_KEY = 'novel-reader-shelf-order';
+let shelfSortMode = normalizeShelfSort(localStorage.getItem(SHELF_SORT_KEY));
+let shelfCustomOrder = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SHELF_ORDER_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch { return []; }
+})();
+function saveShelfSort(mode) {
+  shelfSortMode = normalizeShelfSort(mode);
+  try { localStorage.setItem(SHELF_SORT_KEY, shelfSortMode); } catch { /* ignore */ }
+  const sel = $('shelf-sort');
+  if (sel) sel.value = shelfSortMode;
+}
+function saveShelfOrder(ids) {
+  shelfCustomOrder = ids;
+  try { localStorage.setItem(SHELF_ORDER_KEY, JSON.stringify(ids)); } catch { /* ignore */ }
+}
+
+let suppressCardClickUntil = 0;
+
 async function renderShelf() {
-  const books = await db.listBooks();
+  const rawBooks = await db.listBooks();
+  const books = sortBooks(rawBooks, shelfSortMode, shelfCustomOrder);
+  const sortSel = $('shelf-sort');
+  if (sortSel) sortSel.value = shelfSortMode;
   els.grid.innerHTML = '';
   els.empty.hidden = books.length > 0;
   const countEl = $('shelf-count');
   if (countEl) countEl.textContent = books.length ? `${books.length} 卷藏书` : '0 卷';
+  updateShelfStatsLabel();
   for (const book of books) {
     const card = document.createElement('div');
     card.className = 'book-card';
+    card.dataset.bookId = book.id;
     const pct = Math.round(book.progress?.percent || 0);
-    const unitLabel = book.format === 'pdf' ? `${book.totalUnits} 页` : `${book.totalUnits} 章`;
+    const unitLabel = formatBookProgress(book);
     card.innerHTML = `
-      <div class="book-cover${book.cover ? ' has-cover' : ''}">${book.cover ? `<img alt="封面" src="${book.cover}">` : `<span class="cover-title"></span>`}</div>
+      <div class="book-cover${book.cover ? ' has-cover' : ''}">${book.cover ? `<img alt="封面" src="${book.cover}" draggable="false">` : `<span class="cover-title"></span>`}</div>
       <div class="book-meta">
         <div class="book-title"></div>
         <div class="book-author"></div>
         <div class="progress-bar"><div style="width:${pct}%"></div></div>
         <div class="book-tags">
-          <span class="format-badge">${book.format.toUpperCase()}</span>
-          <span class="tag-sep">·</span>
           <span class="tag-unit">${unitLabel}</span>
           <span class="tag-status">${pct <= 0 ? '未读' : pct >= 100 ? '已读完' : `${pct}%`}</span>
         </div>
@@ -197,11 +226,15 @@ async function renderShelf() {
     const coverTitle = card.querySelector('.cover-title');
     if (coverTitle) coverTitle.textContent = book.title;
     card.querySelector('.book-author').textContent = book.author || '佚名';
-    card.addEventListener('click', () => openBook(book));
+    card.addEventListener('click', () => {
+      if (Date.now() < suppressCardClickUntil) return;
+      openBook(book);
+    });
     card.querySelector('.book-delete').addEventListener('click', async (e) => {
       e.stopPropagation();
       if (confirm(`确定删除《${book.title}》吗？阅读进度与书签也会一并删除。`)) {
         await db.deleteBook(book.id);
+        saveShelfOrder(shelfCustomOrder.filter((id) => id !== book.id));
         await renderShelf();
         toast('已删除');
       }
@@ -209,6 +242,119 @@ async function renderShelf() {
     els.grid.appendChild(card);
   }
 }
+
+// 书架排序下拉切换
+$('shelf-sort')?.addEventListener('change', (e) => {
+  saveShelfSort(e.target.value);
+  renderShelf();
+});
+
+// 长按拖拽排序（支持触摸长按与鼠标长按）
+let shelfDrag = null; // { card, pointerId, startX, startY, curX, curY, originLeft, originTop, active, timer, startOrder }
+const LONG_PRESS_MS = 360;
+
+function clearShelfDragTimer() {
+  if (shelfDrag?.timer) {
+    clearTimeout(shelfDrag.timer);
+    shelfDrag.timer = null;
+  }
+}
+
+function updateShelfDragTransform() {
+  if (!shelfDrag?.active) return;
+  const dx = shelfDrag.curX - shelfDrag.startX + (shelfDrag.startOffsetLeft - shelfDrag.card.offsetLeft);
+  const dy = shelfDrag.curY - shelfDrag.startY + (shelfDrag.startOffsetTop - shelfDrag.card.offsetTop);
+  shelfDrag.card.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.025)`;
+}
+
+function finishShelfDrag(cancelled = false) {
+  if (!shelfDrag) return;
+  const state = shelfDrag;
+  shelfDrag = null;
+  clearShelfDragTimer();
+  if (!state.active) return;
+  els.grid.classList.remove('is-sorting');
+  state.card.classList.remove('dragging');
+  state.card.style.transform = '';
+  suppressCardClickUntil = Date.now() + 450;
+  if (cancelled) {
+    renderShelf();
+    return;
+  }
+  const newOrder = [...els.grid.querySelectorAll('.book-card')].map((el) => el.dataset.bookId);
+  const changed = newOrder.join('|') !== state.startOrder;
+  saveShelfOrder(newOrder);
+  if (changed) {
+    saveShelfSort('custom');
+    toast('已更新书架排序', 1800);
+  }
+}
+
+els.grid.addEventListener('pointerdown', (e) => {
+  if (e.button > 0) return;
+  if (e.target.closest('.book-delete')) return;
+  const card = e.target.closest('.book-card');
+  if (!card || els.grid.querySelectorAll('.book-card').length < 2) return;
+  const state = {
+    card, pointerId: e.pointerId,
+    startX: e.clientX, startY: e.clientY,
+    curX: e.clientX, curY: e.clientY,
+    startOffsetLeft: card.offsetLeft, startOffsetTop: card.offsetTop,
+    active: false, timer: null,
+    startOrder: [...els.grid.querySelectorAll('.book-card')].map((el) => el.dataset.bookId).join('|'),
+  };
+  shelfDrag = state;
+  state.timer = setTimeout(() => {
+    if (shelfDrag !== state) return;
+    state.active = true;
+    state.startOffsetLeft = card.offsetLeft;
+    state.startOffsetTop = card.offsetTop;
+    els.grid.classList.add('is-sorting');
+    card.classList.add('dragging');
+    try { card.setPointerCapture?.(state.pointerId); } catch { /* ignore */ }
+    navigator.vibrate?.(18);
+    updateShelfDragTransform();
+  }, LONG_PRESS_MS);
+});
+
+els.grid.addEventListener('pointermove', (e) => {
+  if (!shelfDrag || e.pointerId !== shelfDrag.pointerId) return;
+  shelfDrag.curX = e.clientX;
+  shelfDrag.curY = e.clientY;
+  if (!shelfDrag.active) {
+    if (Math.hypot(e.clientX - shelfDrag.startX, e.clientY - shelfDrag.startY) > 8) {
+      clearShelfDragTimer();
+      shelfDrag = null;
+    }
+    return;
+  }
+  const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('.book-card');
+  if (hit && hit !== shelfDrag.card && hit.parentElement === els.grid) {
+    const cards = [...els.grid.children];
+    const fromIdx = cards.indexOf(shelfDrag.card);
+    const toIdx = cards.indexOf(hit);
+    if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
+      els.grid.insertBefore(shelfDrag.card, fromIdx < toIdx ? hit.nextSibling : hit);
+    }
+  }
+  updateShelfDragTransform();
+});
+
+els.grid.addEventListener('touchmove', (e) => {
+  if (shelfDrag?.active) e.preventDefault();
+}, { passive: false });
+
+els.grid.addEventListener('pointerup', (e) => {
+  if (shelfDrag && e.pointerId === shelfDrag.pointerId) finishShelfDrag(false);
+});
+els.grid.addEventListener('pointercancel', (e) => {
+  if (shelfDrag && e.pointerId === shelfDrag.pointerId) finishShelfDrag(true);
+});
+els.grid.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('.book-card') && (shelfDrag?.active || shelfDrag?.timer)) {
+    e.preventDefault();
+  }
+});
 
 async function seedSampleIfNeeded() {
   const persistent = await db.storageIsPersistent();
@@ -265,6 +411,7 @@ async function openBook(book) {
     els.reader.hidden = false;
     els.reader.classList.remove('chrome-hidden');
     els.title.textContent = book.title;
+    startReadingTimer();
     showTapHint();
     const isPdf = book.format === 'pdf';
     els.pdfBar.hidden = !isPdf;
@@ -287,6 +434,7 @@ async function openBook(book) {
 }
 
 function closeBook() {
+  stopReadingTimer();
   saveProgress();
   if (current?.pdf) current.pdf.destroy();
   if (current) for (const url of current.imageUrls.values()) URL.revokeObjectURL(url);
@@ -674,14 +822,22 @@ function saveProgress() {
 
 /* ---------------- 点击翻页 ---------------- */
 let tapHintTimer = null;
+const TAP_HINT_KEY = 'novel-reader-tap-hint-seen';
 function showTapHint() {
+  try {
+    if (localStorage.getItem(TAP_HINT_KEY)) {
+      els.tapHint.hidden = true;
+      return;
+    }
+    localStorage.setItem(TAP_HINT_KEY, '1');
+  } catch { /* ignore storage errors */ }
   els.tapHint.hidden = false;
   els.tapHint.classList.remove('fade-out');
   clearTimeout(tapHintTimer);
   tapHintTimer = setTimeout(() => {
     els.tapHint.classList.add('fade-out');
     tapHintTimer = setTimeout(() => { els.tapHint.hidden = true; }, 600);
-  }, 3500);
+  }, 3800);
 }
 
 let chapterTurning = false;
@@ -1290,6 +1446,7 @@ document.addEventListener('keydown', (e) => {
     els.tocOverlay.hidden = true;
     els.settingsOverlay.hidden = true;
     els.searchOverlay.hidden = true;
+    els.statsOverlay.hidden = true;
     return;
   }
   if (e.target.matches('input, select, textarea')) return;
@@ -1320,6 +1477,165 @@ window.addEventListener('drop', (e) => {
   if (e.dataTransfer?.files?.length) importFiles(e.dataTransfer.files);
 });
 
+/* ---------------- 本地阅读时长统计 ---------------- */
+const READING_STATS_KEY = 'novel-reader-reading-stats';
+const STATS_TICK_MS = 10_000;
+let readingStats = (() => {
+  try {
+    return pruneOldDaily(normalizeStats(JSON.parse(localStorage.getItem(READING_STATS_KEY) || 'null')));
+  } catch {
+    return normalizeStats(null);
+  }
+})();
+let statsTimer = null;
+let statsLastTickAt = 0;
+let statsLastActiveAt = 0;
+let statsRemainderMs = 0;
+
+function persistReadingStats() {
+  try {
+    localStorage.setItem(READING_STATS_KEY, JSON.stringify(readingStats));
+  } catch { /* ignore storage errors */ }
+}
+
+function updateShelfStatsLabel() {
+  const btn = $('stats-btn');
+  if (!btn) return;
+  const todaySec = todaySeconds(readingStats);
+  const totalSec = readingStats.totalSeconds;
+  if (totalSec <= 0) {
+    btn.textContent = '阅读统计';
+    return;
+  }
+  btn.textContent = `今日 ${formatDuration(todaySec, { compact: true })} · 累计 ${formatDuration(totalSec, { compact: true })}`;
+}
+
+function markReadingActivity() {
+  statsLastActiveAt = Date.now();
+}
+
+function flushReadingTick() {
+  const now = Date.now();
+  if (!current || els.reader.hidden || document.visibilityState !== 'visible') {
+    statsLastTickAt = now;
+    return;
+  }
+  if (!statsLastTickAt) { statsLastTickAt = now; return; }
+  const rawDeltaMs = Math.max(0, now - statsLastTickAt);
+  statsLastTickAt = now;
+  // 超过空闲阈值不计入时长；单次上限防止设备休眠唤醒跳变
+  if (now - statsLastActiveAt > IDLE_TIMEOUT_MS) return;
+  const cappedMs = Math.min(rawDeltaMs, MAX_TICK_SECONDS * 1000) + statsRemainderMs;
+  const wholeSec = Math.floor(cappedMs / 1000);
+  statsRemainderMs = cappedMs - wholeSec * 1000;
+  if (wholeSec <= 0) return;
+  readingStats = addReadingSeconds(readingStats, wholeSec, current.book?.id || '', now);
+  persistReadingStats();
+  updateShelfStatsLabel();
+}
+
+function startReadingTimer() {
+  const now = Date.now();
+  statsLastActiveAt = now;
+  statsLastTickAt = now;
+  statsRemainderMs = 0;
+  clearInterval(statsTimer);
+  statsTimer = setInterval(flushReadingTick, STATS_TICK_MS);
+}
+
+function stopReadingTimer() {
+  flushReadingTick();
+  clearInterval(statsTimer);
+  statsTimer = null;
+  statsRemainderMs = 0;
+}
+
+['pointerdown', 'wheel', 'keydown', 'touchstart'].forEach((ev) => {
+  document.addEventListener(ev, () => {
+    if (current && !els.reader.hidden) markReadingActivity();
+  }, { passive: true, capture: true });
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    flushReadingTick();
+  } else {
+    const now = Date.now();
+    statsLastTickAt = now;
+    statsLastActiveAt = now;
+  }
+});
+window.addEventListener('pagehide', flushReadingTick);
+
+async function renderStatsDrawer() {
+  const now = Date.now();
+  $('stats-today').textContent = formatDuration(todaySeconds(readingStats, now));
+  $('stats-week').textContent = formatDuration(weekSeconds(readingStats, now));
+  $('stats-total').textContent = formatDuration(readingStats.totalSeconds);
+  $('stats-streak').textContent = `${streakDays(readingStats, now)} 天`;
+
+  const barsEl = $('stats-bars');
+  barsEl.innerHTML = '';
+  const days = last7Days(readingStats, now);
+  const maxDaySec = Math.max(60, ...days.map((d) => d.seconds));
+  for (const d of days) {
+    const col = document.createElement('div');
+    col.className = 'stats-bar-col' + (d.isToday ? ' is-today' : '') + (d.seconds > 0 ? ' has-data' : '');
+    const pct = d.seconds > 0 ? Math.max(6, Math.round((d.seconds / maxDaySec) * 100)) : 4;
+    const minText = d.seconds >= 60 ? `${Math.floor(d.seconds / 60)}m` : (d.seconds > 0 ? '<1m' : '');
+    col.innerHTML = `
+      <div class="stats-bar-track">
+        <span class="stats-bar-val">${minText}</span>
+        <div class="stats-bar-fill" style="height:${pct}%"></div>
+      </div>
+      <span class="stats-bar-label">${d.label}</span>`;
+    barsEl.appendChild(col);
+  }
+
+  const booksEl = $('stats-books');
+  booksEl.innerHTML = '';
+  const libraryBooks = await db.listBooks();
+  const titleById = new Map(libraryBooks.map((b) => [b.id, b.title]));
+  const entries = Object.entries(readingStats.books)
+    .filter(([, sec]) => sec > 0)
+    .sort((a, b) => b[1] - a[1]);
+  if (!entries.length) {
+    booksEl.innerHTML = '<div class="stats-empty">暂无阅读记录，打开一本书开始计时。</div>';
+    return;
+  }
+  const maxBookSec = entries[0][1];
+  for (const [id, sec] of entries.slice(0, 12)) {
+    const row = document.createElement('div');
+    row.className = 'stats-book-row';
+    const pct = Math.max(3, Math.round((sec / maxBookSec) * 100));
+    row.innerHTML = `
+      <div class="stats-book-head">
+        <span class="stats-book-title"></span>
+        <span class="stats-book-time">${formatDuration(sec)}</span>
+      </div>
+      <div class="stats-book-track"><div class="stats-book-fill" style="width:${pct}%"></div></div>`;
+    row.querySelector('.stats-book-title').textContent = titleById.get(id) || '已移除书籍';
+    booksEl.appendChild(row);
+  }
+}
+
+$('stats-btn')?.addEventListener('click', () => {
+  flushReadingTick();
+  els.statsOverlay.hidden = false;
+  renderStatsDrawer();
+});
+$('stats-close')?.addEventListener('click', () => { els.statsOverlay.hidden = true; });
+els.statsOverlay?.addEventListener('click', (e) => { if (e.target === els.statsOverlay) els.statsOverlay.hidden = true; });
+$('stats-reset')?.addEventListener('click', () => {
+  if (!confirm('确定清除本机所有阅读时长统计吗？')) return;
+  readingStats = normalizeStats(null);
+  persistReadingStats();
+  updateShelfStatsLabel();
+  renderStatsDrawer();
+  toast('统计记录已清除');
+});
+
 /* ---------------- 启动 ---------------- */
 applySettings();
+updateShelfStatsLabel();
 seedSampleIfNeeded().then(renderShelf);

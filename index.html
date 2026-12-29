@@ -27,14 +27,10 @@
     <section id="shelf-view">
       <header class="shelf-header">
         <div class="brand">
-          <div class="brand-mark" aria-hidden="true">
-            <span class="brand-mark-inner"></span>
-            <span class="brand-mark-dot"></span>
-          </div>
           <div class="brand-text">
             <h1>
               <span class="brand-title">青简</span>
-              <span class="version-tag">1.0.2</span>
+              <span class="version-tag">1.0.3</span>
             </h1>
             <p class="brand-sub">静心阅读 · EPUB / PDF / TXT</p>
           </div>
@@ -51,8 +47,19 @@
       </header>
 
       <div class="shelf-meta-bar">
-        <span class="shelf-count" id="shelf-count"></span>
-        <span class="shelf-hint-inline">支持拖入任意位置 · 书籍仅保存在本机</span>
+        <div class="shelf-meta-left">
+          <span class="shelf-count" id="shelf-count"></span>
+          <button id="stats-btn" class="shelf-stats-btn" type="button" title="查看阅读时长统计">今日 0 分钟</button>
+          <span class="shelf-hint-inline">长按书籍拖拽排序</span>
+        </div>
+        <div class="shelf-sort-wrap">
+          <select id="shelf-sort" class="shelf-sort-select" aria-label="书架排序方式">
+            <option value="recent">最近阅读</option>
+            <option value="added">导入时间</option>
+            <option value="title">书名</option>
+            <option value="custom">自定义</option>
+          </select>
+        </div>
       </div>
 
       <p id="storage-warning" class="storage-warning" hidden>当前环境不支持本地持久存储（IndexedDB），刷新后书架将清空。建议用 <code>npm run preview</code> 或安装版打开。</p>
@@ -63,6 +70,23 @@
         <p class="empty-title">书架尚空</p>
         <p class="empty-desc">点击右上角「导入书籍」，或将 EPUB / PDF / TXT 文件拖入页面即可开始阅读。</p>
       </div>
+
+      <svg class="shelf-ornament" viewBox="0 0 280 220" fill="none" aria-hidden="true">
+        <path d="M24 190V52C24 44 30 38 38 38H132C140 38 148 42 154 48C160 42 168 38 176 38H254C262 38 268 44 268 52V190" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M154 48V194" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M14 190H276" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M48 76H126M48 100H120M48 124H128M48 148H106" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity="0.65"/>
+        <path d="M180 76H244M180 100H236M180 124H246M180 148H220" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity="0.65"/>
+        <path d="M214 38V92L224 84L234 92V38" stroke="var(--accent)" stroke-width="1.3" stroke-linejoin="round" opacity="0.72"/>
+      </svg>
+
+      <footer class="shelf-colophon" aria-hidden="true">
+        <span class="colophon-line"></span>
+        <span class="colophon-dot"></span>
+        <span class="colophon-text">展卷有声 · 静默生光</span>
+        <span class="colophon-dot"></span>
+        <span class="colophon-line"></span>
+      </footer>
     </section>
 
     <!-- 阅读器 -->
@@ -251,6 +275,48 @@
             <input id="epub-book-styles" type="checkbox" checked />
             <span>使用 EPUB 书内排版样式<small>开启后保留书籍自带 CSS（字号滑杆仍可整体缩放）；关闭则统一排版</small></span>
           </label>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 阅读时长统计抽屉 -->
+    <div id="stats-overlay" class="overlay" hidden>
+      <aside class="drawer drawer-right">
+        <div class="drawer-head">
+          <span>阅读统计</span>
+          <button id="stats-close" class="icon-btn close-btn" type="button" aria-label="关闭">✕</button>
+        </div>
+        <div class="stats-body">
+          <div class="stats-summary-grid">
+            <div class="stats-cell">
+              <span class="stats-cell-label">今日阅读</span>
+              <span class="stats-cell-value" id="stats-today">0 分钟</span>
+            </div>
+            <div class="stats-cell">
+              <span class="stats-cell-label">近 7 日</span>
+              <span class="stats-cell-value" id="stats-week">0 分钟</span>
+            </div>
+            <div class="stats-cell">
+              <span class="stats-cell-label">累计阅读</span>
+              <span class="stats-cell-value" id="stats-total">0 分钟</span>
+            </div>
+            <div class="stats-cell">
+              <span class="stats-cell-label">连续阅读</span>
+              <span class="stats-cell-value" id="stats-streak">0 天</span>
+            </div>
+          </div>
+
+          <div class="stats-section">
+            <div class="stats-section-title">近 7 日分布</div>
+            <div id="stats-bars" class="stats-bars" aria-label="近 7 日阅读时长柱状图"></div>
+          </div>
+
+          <div class="stats-section">
+            <div class="stats-section-title">书籍时长</div>
+            <div id="stats-books" class="stats-books"></div>
+          </div>
+
+          <button id="stats-reset" class="stats-reset-btn" type="button">清除统计记录</button>
         </div>
       </aside>
     </div>

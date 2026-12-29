@@ -407,4 +407,68 @@ const { pageCountFromScrollWidth, clampPage, pageForX, turnPageTarget,
   ok('左右滑动手势判定');
 }
 
+/* ---- 书架排序 ---- */
+console.log('书架排序:');
+const { normalizeShelfSort, sortBooks, moveBookId, formatBookProgress } = await import('../src/shelf.js');
+{
+  const books = [
+    { id: 'a', title: '轮回乐园', addedAt: 100, lastReadAt: 200 },
+    { id: 'b', title: '传说管理局', addedAt: 300, lastReadAt: 100 },
+    { id: 'c', title: '灯塔与信', addedAt: 200, lastReadAt: 300 },
+  ];
+  assert.strictEqual(normalizeShelfSort('invalid'), 'recent');
+  assert.deepStrictEqual(sortBooks(books, 'recent').map((b) => b.id), ['c', 'a', 'b']);
+  assert.deepStrictEqual(sortBooks(books, 'added').map((b) => b.id), ['b', 'c', 'a']);
+  assert.deepStrictEqual(sortBooks(books, 'title').map((b) => b.id), ['b', 'c', 'a']);
+  assert.deepStrictEqual(sortBooks(books, 'custom', ['a', 'b', 'c']).map((b) => b.id), ['a', 'b', 'c']);
+  // 未在自定义列表中的新书排在最前
+  assert.deepStrictEqual(sortBooks(books, 'custom', ['a', 'c']).map((b) => b.id), ['b', 'a', 'c']);
+  assert.deepStrictEqual(moveBookId(['a', 'b', 'c'], 0, 2), ['b', 'c', 'a']);
+  assert.deepStrictEqual(moveBookId(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b']);
+  assert.strictEqual(formatBookProgress({ format: 'epub', totalUnits: 4151, progress: { chapterIndex: 0, percent: 0 } }), '0/4151 章');
+  assert.strictEqual(formatBookProgress({ format: 'epub', totalUnits: 500, progress: { chapterIndex: 99, percent: 20 } }), '100/500 章');
+  assert.strictEqual(formatBookProgress({ format: 'txt', totalUnits: 505, progress: { chapterIndex: 0, percent: 0.2 } }), '1/505 章');
+  assert.strictEqual(formatBookProgress({ format: 'pdf', totalUnits: 240, progress: { page: 12, percent: 5 } }), '12/240 页');
+  assert.strictEqual(formatBookProgress({ format: 'pdf', totalUnits: 240, progress: { page: 1, percent: 0 } }), '0/240 页');
+  ok('书架排序与进度文案：最近阅读/导入时间/书名/自定义/新书置顶/章节进度');
+}
+
+/* ---- 阅读时长统计 ---- */
+console.log('阅读时长统计:');
+const { dateKey, normalizeStats, addReadingSeconds, formatDuration,
+  last7Days, weekSeconds, todaySeconds, streakDays, pruneOldDaily } = await import('../src/stats.js');
+{
+  const day = new Date(2026, 11, 29, 10, 0, 0).getTime(); // 2026-12-29
+  const yday = new Date(2026, 11, 28, 10, 0, 0).getTime();
+  const prev2 = new Date(2026, 11, 27, 10, 0, 0).getTime();
+  assert.strictEqual(dateKey(day), '2026-12-29');
+  let st = normalizeStats(null);
+  st = addReadingSeconds(st, 90, 'book-a', day);
+  st = addReadingSeconds(st, 1800, 'book-a', yday);
+  st = addReadingSeconds(st, 600, 'book-b', prev2);
+  st = addReadingSeconds(st, -10, 'book-a', day); // 忽略非法值
+  assert.strictEqual(st.totalSeconds, 2490);
+  assert.strictEqual(todaySeconds(st, day), 90);
+  assert.strictEqual(weekSeconds(st, day), 2490);
+  assert.strictEqual(streakDays(st, day), 3);
+  assert.strictEqual(st.books['book-a'], 1890);
+  assert.strictEqual(st.books['book-b'], 600);
+  const days = last7Days(st, day);
+  assert.strictEqual(days.length, 7);
+  assert.strictEqual(days[6].isToday, true);
+  assert.strictEqual(days[6].seconds, 90);
+  // 若今日未读但昨日已读，仍保留连续天数
+  const tomorrow = new Date(2026, 11, 30, 10, 0, 0).getTime();
+  assert.strictEqual(streakDays(st, tomorrow), 3);
+  assert.strictEqual(formatDuration(0), '0 分钟');
+  assert.strictEqual(formatDuration(45), '不足 1 分钟');
+  assert.strictEqual(formatDuration(720), '12 分钟');
+  assert.strictEqual(formatDuration(3600), '1 小时');
+  assert.strictEqual(formatDuration(5400), '1.5 小时');
+  // 清理过期记录
+  const old = addReadingSeconds(st, 100, 'book-a', new Date(2020, 0, 1).getTime());
+  assert.strictEqual(pruneOldDaily(old, 365, day).daily['2020-01-01'], undefined);
+  ok('阅读时长统计：按日/按书累加、连续天数、7 日统计、时长格式化与过期清理');
+}
+
 console.log(`\n全部 ${passed} 项测试通过 ✅`);
