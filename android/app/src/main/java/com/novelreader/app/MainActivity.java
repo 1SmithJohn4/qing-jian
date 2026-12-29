@@ -26,6 +26,8 @@ public class MainActivity extends BridgeActivity {
     private volatile boolean volumeTurnEnabled = true;
     private volatile boolean readerActive = false;
     private volatile String pendingImportJson = null;
+    private volatile String lastIntentUri = "";
+    private volatile long lastIntentAtMs = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,7 +61,9 @@ public class MainActivity extends BridgeActivity {
             }
         };
         getOnBackPressedDispatcher().addCallback(this, backCallback);
-        handleIncomingIntent(getIntent());
+        if (savedInstanceState == null) {
+            handleIncomingIntent(getIntent());
+        }
     }
 
     @Override
@@ -98,6 +102,17 @@ public class MainActivity extends BridgeActivity {
         if (uri == null) {
             return;
         }
+        final String uriStr = uri.toString();
+        final long now = System.currentTimeMillis();
+        synchronized (this) {
+            if (uriStr.equals(lastIntentUri) && (now - lastIntentAtMs) < 2500L) {
+                return;
+            }
+            lastIntentUri = uriStr;
+            lastIntentAtMs = now;
+        }
+        // 消费掉 action，避免后续状态恢复重复触发
+        intent.setAction(null);
         final String fallbackMime = intent.getType() != null ? intent.getType() : "";
         new Thread(() -> {
             try {

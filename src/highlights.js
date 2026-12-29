@@ -13,6 +13,24 @@ export function normalizeHighlightColor(color) {
   return HIGHLIGHT_COLORS.includes(color) ? color : 'amber';
 }
 
+/**
+ * 决定选区悬浮条的停靠方式，避免在触屏端被 Android/iOS 原生「复制/全选/分享」菜单或软键盘遮挡：
+ * - 'top'：停靠顶部安全区（选区在下半屏，或正在输入批注时）
+ * - 'bottom'：停靠底部安全区（选区在上半屏）
+ * - 'anchor'：贴近选区/高亮位置（桌面端，或点击已有划线时无系统弹窗）
+ */
+export function computeSelectionBarMode({
+  rectTop = 0,
+  viewportHeight = 800,
+  isTouch = false,
+  isExistingMark = false,
+  noteOpen = false,
+} = {}) {
+  if (noteOpen) return 'top';
+  if (!isTouch || isExistingMark) return 'anchor';
+  return rectTop >= viewportHeight * 0.45 ? 'top' : 'bottom';
+}
+
 export function normalizeHighlight(raw) {
   if (!raw || typeof raw !== 'object') return null;
   if (typeof raw.id !== 'string' || typeof raw.bookId !== 'string') return null;

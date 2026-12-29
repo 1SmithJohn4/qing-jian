@@ -81,41 +81,54 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
     try { localStorage.setItem(SHELF_ORDER_KEY, JSON.stringify(ids)); } catch { /* ignore */ }
   }
 
-  async function importFile(file) {
+  const inFlightFingerprints = new Set();
+
+  async function importFile(file, { reuseExisting = false } = {}) {
     const format = formatOf(file);
     if (!format) throw new Error(`《${file.name}》格式不支持，仅支持 EPUB / PDF / TXT`);
     const buf = await file.arrayBuffer();
     const fingerprint = await fileFingerprint(buf);
-    const book = {
-      id: db.newId(), title: baseName(file.name), author: '', format,
-      size: file.size, fingerprint, addedAt: Date.now(), lastReadAt: Date.now(),
-      totalUnits: 0, cover: '',
-      progress: { chapterIndex: 0, scrollRatio: 0, page: 1, percent: 0 },
-    };
-    if (format === 'txt') {
-      book.totalUnits = splitChapters(decodeTxt(buf)).length;
-    } else if (format === 'epub') {
-      const epub = await parseEpub(buf);
-      book.title = epub.title || book.title;
-      book.author = epub.author || '';
-      book.totalUnits = epub.spine.length;
-      const cover = await epubCoverBlob(epub);
-      if (cover) book.cover = await coverToDataUrl(cover);
-    } else if (format === 'pdf') {
-      const { openPdf } = await import('./pdf.js');
-      const pdf = await openPdf(buf);
-      book.title = pdf.title || book.title;
-      book.author = pdf.author || '';
-      book.totalUnits = pdf.numPages;
-      pdf.destroy();
-    }
-    const existingBooks = await db.listBooks();
-    const dup = findDuplicateBook(existingBooks, book);
-    if (dup && !confirm(`《${dup.title}》似乎已在书架中，是否仍要再导入一份？`)) {
+    if (fingerprint && inFlightFingerprints.has(fingerprint)) {
       return null;
     }
-    await db.saveBook(book, file);
-    return book;
+    if (fingerprint) inFlightFingerprints.add(fingerprint);
+    try {
+      const book = {
+        id: db.newId(), title: baseName(file.name), author: '', format,
+        size: file.size, fingerprint, addedAt: Date.now(), lastReadAt: Date.now(),
+        totalUnits: 0, cover: '',
+        progress: { chapterIndex: 0, scrollRatio: 0, page: 1, percent: 0 },
+      };
+      if (format === 'txt') {
+        book.totalUnits = splitChapters(decodeTxt(buf)).length;
+      } else if (format === 'epub') {
+        const epub = await parseEpub(buf);
+        book.title = epub.title || book.title;
+        book.author = epub.author || '';
+        book.totalUnits = epub.spine.length;
+        const cover = await epubCoverBlob(epub);
+        if (cover) book.cover = await coverToDataUrl(cover);
+      } else if (format === 'pdf') {
+        const { openPdf } = await import('./pdf.js');
+        const pdf = await openPdf(buf);
+        book.title = pdf.title || book.title;
+        book.author = pdf.author || '';
+        book.totalUnits = pdf.numPages;
+        pdf.destroy();
+      }
+      const existingBooks = await db.listBooks();
+      const dup = findDuplicateBook(existingBooks, book);
+      if (dup) {
+        if (reuseExisting) return { book: dup, reused: true };
+        if (!confirm(`《${dup.title}》似乎已在书架中，是否仍要再导入一份？`)) {
+          return null;
+        }
+      }
+      await db.saveBook(book, file);
+      return reuseExisting ? { book, reused: false } : book;
+    } finally {
+      if (fingerprint) inFlightFingerprints.delete(fingerprint);
+    }
   }
 
   async function importFiles(files) {
@@ -142,6 +155,12 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
   }
 
   async function render() {
+    if (shelfDrag) {
+      clearDragTimer();
+      releaseGridCapture(shelfDrag.pointerId);
+      shelfDrag = null;
+      els.grid.classList.remove('is-sorting');
+    }
     const rawBooks = await db.listBooks();
     const filterBar = $('shelf-filter-bar');
     if (filterBar) filterBar.hidden = rawBooks.length < 3 && !shelfFilterQuery && shelfFilterStatus === 'all';
@@ -224,11 +243,19 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
     shelfDrag.card.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.025)`;
   }
 
+  function releaseGridCapture(pointerId) {
+    if (pointerId === undefined || pointerId === null) return;
+    try {
+      if (els.grid.hasPointerCapture?.(pointerId)) els.grid.releasePointerCapture(pointerId);
+    } catch { /* ignore */ }
+  }
+
   function finishDrag(cancelled = false) {
     if (!shelfDrag) return;
     const state = shelfDrag;
     shelfDrag = null;
     clearDragTimer();
+    releaseGridCapture(state.pointerId);
     if (!state.active) return;
     els.grid.classList.remove('is-sorting');
     state.card.classList.remove('dragging');
@@ -263,6 +290,29 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
     localStorage.setItem('novel-reader-sample-seeded', '1');
   }
 
+  function handleDragMove(e) {
+    if (!shelfDrag || e.pointerId !== shelfDrag.pointerId) return;
+    shelfDrag.curX = e.clientX;
+    shelfDrag.curY = e.clientY;
+    if (!shelfDrag.active) {
+      if (Math.hypot(e.clientX - shelfDrag.startX, e.clientY - shelfDrag.startY) > 8) {
+        clearDragTimer();
+        shelfDrag = null;
+      }
+      return;
+    }
+    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('.book-card');
+    if (hit && hit !== shelfDrag.card && hit.parentElement === els.grid) {
+      const cards = [...els.grid.children];
+      const fromIdx = cards.indexOf(shelfDrag.card);
+      const toIdx = cards.indexOf(hit);
+      if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
+        els.grid.insertBefore(shelfDrag.card, fromIdx < toIdx ? hit.nextSibling : hit);
+      }
+    }
+    updateDragTransform();
+  }
+
   function bindEvents() {
     $('import-btn').addEventListener('click', () => els.fileInput.click());
     els.fileInput.addEventListener('change', () => {
@@ -285,8 +335,10 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
     });
 
     els.grid.addEventListener('pointerdown', (e) => {
-      if (e.button > 0) return;
+      if (e.button > 0 || e.isPrimary === false) return;
       if (e.target.closest('.book-delete')) return;
+      // 防御性清理：避免上一次拖拽意外残留导致卡片永远浮在半空
+      if (shelfDrag) finishDrag(false);
       if (shelfFilterQuery.trim() || shelfFilterStatus !== 'all') return;
       const card = e.target.closest('.book-card');
       if (!card || els.grid.querySelectorAll('.book-card').length < 2) return;
@@ -300,49 +352,44 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
       };
       shelfDrag = state;
       state.timer = setTimeout(() => {
-        if (shelfDrag !== state) return;
+        if (shelfDrag !== state || !card.isConnected) return;
         state.active = true;
-        state.startOffsetLeft = card.offsetLeft;
-        state.startOffsetTop = card.offsetTop;
         els.grid.classList.add('is-sorting');
         card.classList.add('dragging');
-        try { card.setPointerCapture?.(state.pointerId); } catch { /* ignore */ }
+        // 在应用 .dragging 样式（含负边距）后再记录基准偏移，避免起拖跳动
+        state.startOffsetLeft = card.offsetLeft;
+        state.startOffsetTop = card.offsetTop;
+        // 捕获在不会被 insertBefore 重排移除的父容器 els.grid 上，防止捕获丢失
+        try { els.grid.setPointerCapture?.(state.pointerId); } catch { /* ignore */ }
         navigator.vibrate?.(18);
         updateDragTransform();
       }, LONG_PRESS_MS);
     });
 
-    els.grid.addEventListener('pointermove', (e) => {
-      if (!shelfDrag || e.pointerId !== shelfDrag.pointerId) return;
-      shelfDrag.curX = e.clientX;
-      shelfDrag.curY = e.clientY;
-      if (!shelfDrag.active) {
-        if (Math.hypot(e.clientX - shelfDrag.startX, e.clientY - shelfDrag.startY) > 8) {
-          clearDragTimer();
-          shelfDrag = null;
-        }
-        return;
-      }
-      const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('.book-card');
-      if (hit && hit !== shelfDrag.card && hit.parentElement === els.grid) {
-        const cards = [...els.grid.children];
-        const fromIdx = cards.indexOf(shelfDrag.card);
-        const toIdx = cards.indexOf(hit);
-        if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
-          els.grid.insertBefore(shelfDrag.card, fromIdx < toIdx ? hit.nextSibling : hit);
-        }
-      }
-      updateDragTransform();
-    });
-
+    window.addEventListener('pointermove', handleDragMove);
     els.grid.addEventListener('touchmove', (e) => {
       if (shelfDrag?.active) e.preventDefault();
     }, { passive: false });
-    els.grid.addEventListener('pointerup', (e) => {
+    window.addEventListener('pointerup', (e) => {
       if (shelfDrag && e.pointerId === shelfDrag.pointerId) finishDrag(false);
     });
-    els.grid.addEventListener('pointercancel', (e) => {
-      if (shelfDrag && e.pointerId === shelfDrag.pointerId) finishDrag(true);
+    window.addEventListener('pointercancel', (e) => {
+      if (shelfDrag && e.pointerId === shelfDrag.pointerId) finishDrag(false);
+    });
+    els.grid.addEventListener('lostpointercapture', (e) => {
+      if (shelfDrag && shelfDrag.active && e.pointerId === shelfDrag.pointerId) finishDrag(false);
+    });
+    window.addEventListener('touchend', () => {
+      if (shelfDrag) finishDrag(false);
+    }, { passive: true });
+    window.addEventListener('touchcancel', () => {
+      if (shelfDrag) finishDrag(false);
+    }, { passive: true });
+    window.addEventListener('blur', () => {
+      if (shelfDrag) finishDrag(false);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && shelfDrag) finishDrag(false);
     });
     els.grid.addEventListener('contextmenu', (e) => {
       if (e.target.closest('.book-card') && (shelfDrag?.active || shelfDrag?.timer)) {

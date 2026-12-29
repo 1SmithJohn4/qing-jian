@@ -2,7 +2,7 @@
 
 import * as db from './db.js';
 import {
-  HIGHLIGHT_COLORS, HIGHLIGHT_COLOR_LABELS, normalizeHighlightColor,
+  HIGHLIGHT_COLORS, HIGHLIGHT_COLOR_LABELS, normalizeHighlightColor, computeSelectionBarMode,
   computeTextRangeOffsets, applyHighlightMarks, clearHighlightMarks, formatHighlightsMarkdown,
 } from './highlights.js';
 
@@ -12,36 +12,73 @@ export function createHighlightsController({
   let bookHighlights = [];
   let pendingSelection = null; // { startOffset, endOffset, text, rect }
   let activeHighlight = null;  // existing highlight being edited via popover
+  let lastRect = null;
+  let lastIsExisting = false;
   let selTimer = null;
 
   const bar = () => $('selection-bar');
   const noteBox = () => $('hl-note-box');
   const noteInput = () => $('hl-note-input');
+  const isTouchDevice = () => Boolean(
+    window.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints || 0) > 0,
+  );
 
   function hideBar() {
     const el = bar();
-    if (el) el.hidden = true;
+    if (el) {
+      el.hidden = true;
+      el.style.top = '';
+      el.style.bottom = '';
+    }
     const nb = noteBox();
     if (nb) nb.hidden = true;
     pendingSelection = null;
     activeHighlight = null;
+    lastRect = null;
+    lastIsExisting = false;
   }
 
-  function positionBar(rect) {
+  function positionBar(rect, { isExistingMark = false, noteOpen = false } = {}) {
     const el = bar();
     if (!el || !rect) return;
+    lastRect = rect;
+    lastIsExisting = isExistingMark;
     el.hidden = false;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const bw = Math.min(280, vw - 24);
+    const chromeHidden = els.reader.classList.contains('chrome-hidden');
+    const mode = computeSelectionBarMode({
+      rectTop: rect.top,
+      viewportHeight: vh,
+      isTouch: isTouchDevice(),
+      isExistingMark,
+      noteOpen,
+    });
+    const bw = Math.min(mode === 'anchor' ? 280 : 320, vw - 24);
     el.style.maxWidth = bw + 'px';
+    el.style.transform = 'translateX(-50%)';
+    if (mode === 'top') {
+      // 停靠顶部安全区，避开系统选择菜单及软键盘
+      el.style.left = '50%';
+      el.style.bottom = '';
+      el.style.top = chromeHidden ? 'calc(18px + var(--safe-top))' : 'calc(72px + var(--safe-top))';
+      return;
+    }
+    if (mode === 'bottom') {
+      // 停靠底部安全区（工具栏显示时浮在操作坞上方）
+      el.style.left = '50%';
+      el.style.top = '';
+      el.style.bottom = chromeHidden ? 'calc(38px + var(--safe-bottom))' : 'calc(168px + var(--safe-bottom))';
+      return;
+    }
+    // 桌面端或点击已有划线（无系统弹窗）：贴近文字位置
+    el.style.bottom = '';
     let left = rect.left + rect.width / 2;
     left = Math.max(bw / 2 + 12, Math.min(vw - bw / 2 - 12, left));
     let top = rect.top - 52;
     if (top < 64) top = Math.min(vh - 96, rect.bottom + 12);
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
-    el.style.transform = 'translateX(-50%)';
   }
 
   function renderBarMode(mode, existing = null) {
@@ -244,7 +281,7 @@ export function createHighlightsController({
       pendingSelection = null;
       activeHighlight = hl;
       renderBarMode('edit', hl);
-      positionBar(mark.getBoundingClientRect());
+      positionBar(mark.getBoundingClientRect(), { isExistingMark: true });
     });
 
     const el = bar();
@@ -272,6 +309,7 @@ export function createHighlightsController({
       const input = noteInput();
       if (!nb || !input) return;
       nb.hidden = false;
+      if (lastRect) positionBar(lastRect, { isExistingMark: lastIsExisting, noteOpen: true });
       input.value = activeHighlight ? (activeHighlight.note || '') : '';
       input.focus();
     });
@@ -288,6 +326,7 @@ export function createHighlightsController({
     $('hl-note-cancel')?.addEventListener('click', () => {
       const nb = noteBox();
       if (nb) nb.hidden = true;
+      if (lastRect) positionBar(lastRect, { isExistingMark: lastIsExisting, noteOpen: false });
     });
 
     $('hl-copy-btn')?.addEventListener('click', async () => {

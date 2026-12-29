@@ -540,11 +540,16 @@ const { buildBackupPayload, parseBackupPayload } = await import('../src/backup.j
 
 /* ---- 正文划线摘录 / 批注 ---- */
 console.log('划线批注:');
-const { normalizeHighlight, normalizeHighlightColor, formatHighlightsMarkdown } = await import('../src/highlights.js');
+const { normalizeHighlight, normalizeHighlightColor, computeSelectionBarMode, formatHighlightsMarkdown } = await import('../src/highlights.js');
 {
   assert.strictEqual(normalizeHighlightColor('invalid'), 'amber');
   assert.strictEqual(normalizeHighlightColor('rose'), 'rose');
   assert.strictEqual(normalizeHighlight({ id: 'x', bookId: 'b', text: '  ' }), null);
+  assert.strictEqual(computeSelectionBarMode({ rectTop: 520, viewportHeight: 844, isTouch: true }), 'top');
+  assert.strictEqual(computeSelectionBarMode({ rectTop: 200, viewportHeight: 844, isTouch: true }), 'bottom');
+  assert.strictEqual(computeSelectionBarMode({ rectTop: 200, viewportHeight: 844, isTouch: true, noteOpen: true }), 'top');
+  assert.strictEqual(computeSelectionBarMode({ rectTop: 520, viewportHeight: 844, isTouch: true, isExistingMark: true }), 'anchor');
+  assert.strictEqual(computeSelectionBarMode({ rectTop: 520, viewportHeight: 844, isTouch: false }), 'anchor');
   const h = normalizeHighlight({
     id: 'h1', bookId: 'b1', chapterIndex: 1, chapterTitle: '第一章 雾中的灯',
     startOffset: 12, endOffset: 24, text: '灯塔在雾里亮了起来。', note: '伏笔', color: 'slate', createdAt: 100,
@@ -560,7 +565,7 @@ const { normalizeHighlight, normalizeHighlightColor, formatHighlightsMarkdown } 
   assert.ok(md.includes('> 灯塔在雾里亮了起来。'));
   assert.ok(md.includes('批注：伏笔'));
   assert.ok(md.indexOf('## 卷首') < md.indexOf('## 第一章 雾中的灯'));
-  ok('划线批注：色板兜底、字段规范化与 Markdown 分章导出');
+  ok('划线批注：色板兜底、避让定位、字段规范化与 Markdown 分章导出');
 }
 
 console.log(`\n全部 ${passed} 项测试通过 ✅`);

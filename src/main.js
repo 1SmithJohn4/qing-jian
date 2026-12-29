@@ -8,7 +8,7 @@ import {
   ratioToOffset, offsetToRatio, migrateProgress, swipeDirection,
 } from './paging.js';
 import { makeExcerpt } from './search.js';
-import { convertElementToSimplified } from './zh-convert.js';
+import { convertElementToSimplified, toSimplified } from './zh-convert.js';
 import { buildBackupPayload, parseBackupPayload } from './backup.js';
 import { createStatsController } from './ui-stats.js';
 import { createSearchController } from './ui-search.js';
@@ -25,7 +25,8 @@ const els = {
   prev: $('prev-btn'), next: $('next-btn'),
   tocOverlay: $('toc-overlay'), tocList: $('toc-list'), bookmarkList: $('bookmark-list'), highlightsList: $('highlights-list'),
   settingsOverlay: $('settings-overlay'), searchOverlay: $('search-overlay'), statsOverlay: $('stats-overlay'),
-  toast: $('toast'), dropMask: $('drop-mask'), tapHint: $('tap-hint'), pageIndicator: $('page-indicator'),
+  toast: $('toast'), dropMask: $('drop-mask'), tapHint: $('tap-hint'),
+  chapterRunningHead: $('chapter-running-head'), pageIndicator: $('page-indicator'),
 };
 
 // 书内样式注入点（内容已作用域隔离到 .epub-book，见 css-scope.js）
@@ -206,40 +207,57 @@ window.handleAppBack = () => {
 };
 
 /* ---------------- 阅读器生命周期 ---------------- */
+let openToken = 0;
+
 async function openBook(book) {
+  const myOpenToken = ++openToken;
   const blob = await db.getBookFile(book.id);
+  if (myOpenToken !== openToken) return;
   if (!blob) { toast('找不到书籍文件，可能已被清理'); return; }
   toast('正在打开…', 60000);
+  let session = null;
   try {
     const buf = await blob.arrayBuffer();
+    if (myOpenToken !== openToken) return;
     const saved = migrateProgress(book.progress);
-    current = {
+    session = {
       book, toc: [], chapterIndex: saved.chapterIndex,
       page: saved.page, zoom: 1, imageUrls: new Map(), renderToken: 0, chapterToken: 0,
       textCache: new Map(), pdfTextCache: new Map(), fixedViewport: null, fixedNoticeShown: false,
       pageIndex: 0, pageCount: 1, pageStartOffsets: [0], anchorOffset: 0,
       chapterPlainText: '', columnWidth: 0, pageGap: PAGE_GAP,
     };
-    searchCtrl.reset();
-    highlightsCtrl.hideBar();
     if (book.format === 'txt') {
-      current.chapters = splitChapters(decodeTxt(buf));
-      current.toc = current.chapters.map((c, i) => ({ title: c.title, spineIndex: i, level: 0 }));
+      session.chapters = splitChapters(decodeTxt(buf));
+      session.toc = session.chapters.map((c, i) => ({ title: c.title, spineIndex: i, level: 0 }));
     } else if (book.format === 'epub') {
-      current.epub = await parseEpub(buf);
-      current.toc = current.epub.toc;
-      current.chapters = current.epub.spine;
+      const epub = await parseEpub(buf);
+      if (myOpenToken !== openToken) return;
+      session.epub = epub;
+      session.toc = epub.toc;
+      session.chapters = epub.spine;
     } else if (book.format === 'pdf') {
       const pdfMod = await import('./pdf.js');
-      current.pdfMod = pdfMod;
-      current.pdf = await pdfMod.openPdf(buf);
-      current.toc = await pdfMod.pdfOutline(current.pdf.doc);
+      if (myOpenToken !== openToken) return;
+      session.pdfMod = pdfMod;
+      session.pdf = await pdfMod.openPdf(buf);
+      if (myOpenToken !== openToken) { session.pdf.destroy(); return; }
+      session.toc = await pdfMod.pdfOutline(session.pdf.doc);
+      if (myOpenToken !== openToken) { session.pdf.destroy(); return; }
     }
     if (book.format !== 'pdf') {
       await highlightsCtrl.loadForBook(book.id);
+      if (myOpenToken !== openToken) return;
     }
+    // 切换全局 current 前先释放上一本的资源
+    if (current?.pdf) current.pdf.destroy();
+    if (current) for (const url of current.imageUrls.values()) URL.revokeObjectURL(url);
+    current = session;
+    searchCtrl.reset();
+    highlightsCtrl.hideBar();
     book.lastReadAt = Date.now();
     await db.updateBook(book);
+    if (myOpenToken !== openToken) return;
     els.shelf.hidden = true;
     els.reader.hidden = false;
     els.reader.classList.remove('chrome-hidden');
@@ -255,16 +273,25 @@ async function openBook(book) {
     els.pdfWrap.hidden = !isPdf;
     els.content.hidden = isPdf;
     els.pageIndicator.hidden = false;
+    if (els.chapterRunningHead) {
+      els.chapterRunningHead.hidden = true;
+      els.chapterRunningHead.textContent = '';
+    }
     els.content.classList.remove('fixed-mode');
     if (!isPdf) bookStyleEl.textContent = '';
     switchDrawerTab('toc');
     renderToc();
     if (isPdf) await showPdfPage(current.page);
     else await showChapter(current.chapterIndex, { anchorOffset: saved.anchorOffset, anchorRatio: saved.chapterRatio });
-    els.toast.hidden = true;
+    if (myOpenToken === openToken) els.toast.hidden = true;
   } catch (e) {
+    if (myOpenToken !== openToken) {
+      if (session?.pdf) session.pdf.destroy();
+      return;
+    }
     console.error(e);
     toast(`打开失败：${e.message || e}`, 6000);
+    if (session?.pdf) session.pdf.destroy();
     current = null;
     window.AndroidNative?.setReaderActive(false);
     syncWakeLock();
@@ -272,7 +299,9 @@ async function openBook(book) {
 }
 
 function closeBook() {
+  openToken++;
   clearTimeout(repaginateTimer);
+  clearChapterTransition();
   layoutToken++;
   lastLayoutSize = { w: 0, h: 0 };
   statsCtrl.stopTimer();
@@ -291,6 +320,10 @@ function closeBook() {
   els.settingsOverlay.hidden = true;
   els.reader.hidden = true;
   els.pageIndicator.hidden = true;
+  if (els.chapterRunningHead) {
+    els.chapterRunningHead.hidden = true;
+    els.chapterRunningHead.textContent = '';
+  }
   els.content.classList.remove('fixed-mode');
   els.shelf.hidden = false;
   shelfCtrl.render();
@@ -655,10 +688,21 @@ function updatePageUI() {
   if (current.book.format === 'pdf') {
     els.progress.textContent = `第 ${current.page} / ${current.pdf.numPages} 页 · ${pct}%`;
     els.pageIndicator.innerHTML = `<span>${clock}</span><span>第 ${current.page}/${current.pdf.numPages} 页 · ${pct}%</span>`;
+    if (els.chapterRunningHead) {
+      els.chapterRunningHead.hidden = true;
+      els.chapterRunningHead.textContent = '';
+    }
   } else {
     const total = Math.max(1, totalChapters());
-    els.progress.textContent = `${currentChapterTitle()} · ${current.pageIndex + 1}/${current.pageCount} 页 · ${pct}%`;
+    const rawTitle = currentChapterTitle();
+    const displayTitle = settings.toSimplified ? toSimplified(rawTitle) : rawTitle;
+    els.progress.textContent = `${displayTitle} · ${current.pageIndex + 1}/${current.pageCount} 页 · ${pct}%`;
     els.pageIndicator.innerHTML = `<span>${clock}</span><span>${current.chapterIndex + 1}/${total} 章 · ${current.pageIndex + 1}/${current.pageCount} 页 · ${pct}%</span>`;
+    if (els.chapterRunningHead) {
+      const showHead = !current.fixedViewport && current.pageIndex > 0 && Boolean(displayTitle);
+      els.chapterRunningHead.hidden = !showHead;
+      els.chapterRunningHead.textContent = showHead ? displayTitle : '';
+    }
     els.chapterSlider.min = '1';
     els.chapterSlider.max = String(total);
     els.chapterSlider.value = String(Math.min(total, current.chapterIndex + 1));
@@ -707,6 +751,37 @@ function showTapHint() {
 }
 
 let chapterTurning = false;
+let activeChapterGhost = null;
+let chapterSlideTimer = null;
+let chapterSlideToken = 0;
+const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+function clearChapterTransition() {
+  chapterSlideToken++;
+  clearTimeout(chapterSlideTimer);
+  chapterSlideTimer = null;
+  if (activeChapterGhost) {
+    activeChapterGhost.remove();
+    activeChapterGhost = null;
+  }
+  els.content.classList.remove('chapter-sliding');
+  els.content.style.transition = '';
+  els.content.style.transform = '';
+}
+
+function createOutgoingGhost() {
+  const ghost = els.content.cloneNode(true);
+  ghost.removeAttribute('id');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.classList.add('chapter-ghost');
+  ghost.classList.remove('chapter-sliding');
+  ghost.style.transition = 'none';
+  ghost.style.transform = 'translateX(0px)';
+  const ghostFlow = ghost.querySelector('.page-flow');
+  if (ghostFlow) ghostFlow.style.transition = 'none';
+  return ghost;
+}
+
 async function turnPage(direction) {
   if (!current || chapterTurning) return;
   highlightsCtrl.hideBar();
@@ -722,12 +797,53 @@ async function turnPage(direction) {
     chapterIndex: current.chapterIndex, totalChapters: totalChapters(), direction,
   });
   if (result.action === 'page') {
+    clearChapterTransition();
     setPage(result.page);
   } else if (result.action === 'next-chapter' || result.action === 'prev-chapter') {
-    const atEnd = result.action === 'prev-chapter';
-    const targetChapter = current.chapterIndex + (atEnd ? -1 : 1);
+    const dir = result.action === 'next-chapter' ? 1 : -1;
+    const atEnd = dir < 0;
+    const targetChapter = current.chapterIndex + dir;
+    clearChapterTransition();
+    const shouldAnimate = !prefersReducedMotion?.matches && !current.fixedViewport;
+    if (!shouldAnimate) {
+      chapterTurning = true;
+      try { await showChapter(targetChapter, { atEnd }); } finally { chapterTurning = false; }
+      return;
+    }
+    const step = (current.columnWidth || els.content.clientWidth || 360) + (current.pageGap || PAGE_GAP);
+    const ghost = createOutgoingGhost();
+    const mySlideToken = chapterSlideToken;
+    activeChapterGhost = ghost;
+    els.scroll.appendChild(ghost);
     chapterTurning = true;
-    try { await showChapter(targetChapter, { atEnd }); } finally { chapterTurning = false; }
+    try {
+      await showChapter(targetChapter, { atEnd });
+      if (mySlideToken !== chapterSlideToken || !current) {
+        clearChapterTransition();
+        return;
+      }
+      // 让新章内容与旧章快照同时沿同一物理弹簧曲线滑入/滑出
+      els.content.style.transition = 'none';
+      els.content.style.transform = `translateX(${dir * step}px)`;
+      els.content.classList.add('chapter-sliding');
+      void els.content.offsetWidth;
+      void ghost.offsetWidth;
+      requestAnimationFrame(() => {
+        if (mySlideToken !== chapterSlideToken) return;
+        els.content.style.transition = '';
+        ghost.style.transition = '';
+        els.content.style.transform = 'translateX(0px)';
+        ghost.style.transform = `translateX(${-dir * step}px)`;
+        chapterSlideTimer = setTimeout(() => {
+          if (mySlideToken === chapterSlideToken) clearChapterTransition();
+        }, 520);
+      });
+    } catch (e) {
+      clearChapterTransition();
+      throw e;
+    } finally {
+      chapterTurning = false;
+    }
   } else if (result.action === 'at-end') {
     toast('已是全书最后一页');
   } else if (result.action === 'at-start') {
@@ -1125,32 +1241,31 @@ window.handleVolumeKey = (dir) => {
   return true;
 };
 
-let handlingNativeToken = '';
-window.handleNativeOpenFile = async (meta) => {
-  if (!meta || !meta.url || !meta.token || meta.token === handlingNativeToken) return;
-  handlingNativeToken = meta.token;
+const handledNativeTokens = new Set();
+let nativeImportChain = Promise.resolve();
+window.handleNativeOpenFile = (meta) => {
+  if (!meta || !meta.url || !meta.token || handledNativeTokens.has(meta.token)) return;
+  handledNativeTokens.add(meta.token);
   try { window.AndroidNative?.takePendingImport(); } catch { /* ignore */ }
-  try {
-    toast(`正在导入《${meta.name || '书籍'}》…`, 60000);
-    const res = await fetch(meta.url);
-    if (!res.ok) throw new Error('无法读取外部文件');
-    const blob = await res.blob();
-    const file = new File([blob], meta.name || 'book', { type: meta.mime || blob.type || '' });
-    const imported = await shelfCtrl.importFile(file);
-    await shelfCtrl.render();
-    if (imported) {
-      toast(`已导入《${imported.title}》`);
-      if (current) closeBook();
-      await openBook(imported);
-    } else {
-      toast('已跳过重复书籍');
+  nativeImportChain = nativeImportChain.then(async () => {
+    try {
+      toast(`正在导入《${meta.name || '书籍'}》…`, 60000);
+      const res = await fetch(meta.url);
+      if (!res.ok) throw new Error('无法读取外部文件');
+      const blob = await res.blob();
+      const file = new File([blob], meta.name || 'book', { type: meta.mime || blob.type || '' });
+      const result = await shelfCtrl.importFile(file, { reuseExisting: true });
+      await shelfCtrl.render();
+      if (result?.book) {
+        toast(result.reused ? `已在书架，正在打开《${result.book.title}》` : `已导入《${result.book.title}》`);
+        await openBook(result.book);
+      }
+    } catch (e) {
+      toast(`外部文件导入失败：${e.message || e}`, 6000);
+    } finally {
+      try { window.AndroidNative?.cleanupImportFile(meta.token); } catch { /* ignore */ }
     }
-  } catch (e) {
-    toast(`外部文件导入失败：${e.message || e}`, 6000);
-  } finally {
-    try { window.AndroidNative?.cleanupImportFile(meta.token); } catch { /* ignore */ }
-    handlingNativeToken = '';
-  }
+  });
 };
 
 document.addEventListener('visibilitychange', () => {
