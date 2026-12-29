@@ -272,6 +272,9 @@ async function openBook(book) {
 }
 
 function closeBook() {
+  clearTimeout(repaginateTimer);
+  layoutToken++;
+  lastLayoutSize = { w: 0, h: 0 };
   statsCtrl.stopTimer();
   stopReaderClock();
   highlightsCtrl.hideBar();
@@ -303,6 +306,7 @@ function currentChapterTitle() {
 
 async function showChapter(index, { anchorOffset = null, anchorRatio = null, atEnd = false, fragment = '' } = {}) {
   if (!current || current.book.format === 'pdf') return;
+  clearTimeout(repaginateTimer);
   index = Math.max(0, Math.min(index, totalChapters() - 1));
   current.chapterIndex = index;
   current.fixedViewport = null;
@@ -364,7 +368,7 @@ async function showChapter(index, { anchorOffset = null, anchorRatio = null, atE
   highlightsCtrl.applyCurrentChapter();
   els.prev.disabled = index <= 0;
   els.next.disabled = index >= totalChapters() - 1;
-  await waitForImages(els.content);
+  await waitForImages(els.content, token);
   if (token !== current.chapterToken) return;
   await nextFrame();
   if (token !== current.chapterToken) return;
@@ -380,10 +384,14 @@ function nextFrame() {
   return new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
 }
 
-function waitForImages(root) {
+function waitForImages(root, chapterToken) {
   const imgs = [...root.querySelectorAll('img')];
   for (const img of imgs) {
-    if (!img.complete) img.addEventListener('load', () => scheduleRepaginate(80), { once: true });
+    if (!img.complete) {
+      img.addEventListener('load', () => {
+        if (current && chapterToken === current.chapterToken) scheduleRepaginate(80);
+      }, { once: true });
+    }
   }
   const pending = imgs.filter((img) => !img.complete);
   if (!pending.length) return Promise.resolve();
@@ -404,6 +412,9 @@ function contentPadding() {
   };
 }
 
+let layoutToken = 0;
+let lastLayoutSize = { w: 0, h: 0 };
+
 function layoutPages({ anchorOffset = null, anchorRatio = null, atEnd = false, fragment = '' } = {}) {
   if (!current || current.book.format === 'pdf') return;
   if (current.fixedViewport) {
@@ -419,6 +430,10 @@ function layoutPages({ anchorOffset = null, anchorRatio = null, atEnd = false, f
   const innerW = els.content.clientWidth - pad.left - pad.right;
   const innerH = els.content.clientHeight - pad.top - pad.bottom;
   if (innerW < 50 || innerH < 50) return;
+  const thisLayout = ++layoutToken;
+  lastLayoutSize = { w: els.content.clientWidth, h: els.content.clientHeight };
+  els.scroll.scrollLeft = 0;
+  els.content.scrollLeft = 0;
   current.columnWidth = innerW;
   current.pageGap = PAGE_GAP;
   document.documentElement.style.setProperty('--page-height', innerH + 'px');
@@ -445,7 +460,15 @@ function layoutPages({ anchorOffset = null, anchorRatio = null, atEnd = false, f
     target = pageForOffset(current.anchorOffset || 0, current.pageStartOffsets);
   }
   setPage(target);
-  requestAnimationFrame(() => { flow.style.transition = ''; });
+  // 强制提交目标页 transform，避免 Chromium 在恢复 transition 时从第 1 页飞速滑过十几页
+  void flow.offsetWidth;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (thisLayout === layoutToken && flow.isConnected) {
+        flow.style.transition = '';
+      }
+    });
+  });
 }
 
 function computePageStarts(flow, columnWidth, gap, pages) {
@@ -521,6 +544,8 @@ function gotoElementPage(el) {
 
 function setPage(page) {
   if (!current) return;
+  els.scroll.scrollLeft = 0;
+  els.content.scrollLeft = 0;
   current.pageIndex = clampPage(page, current.pageCount);
   const flow = pageFlowEl();
   if (flow && !current.fixedViewport) {
@@ -930,28 +955,36 @@ els.content.addEventListener('click', (e) => {
 let pointerDownPos = null;
 let suppressClickUntil = 0;
 els.scroll.addEventListener('pointerdown', (e) => {
-  pointerDownPos = { x: e.clientX, y: e.clientY };
+  if (e.isPrimary === false) return;
+  pointerDownPos = { x: e.clientX, y: e.clientY, id: e.pointerId };
 }, { passive: true });
-els.scroll.addEventListener('pointercancel', () => { pointerDownPos = null; }, { passive: true });
+els.scroll.addEventListener('pointercancel', (e) => {
+  if (!pointerDownPos || e.pointerId === pointerDownPos.id) pointerDownPos = null;
+}, { passive: true });
 els.scroll.addEventListener('pointerup', (e) => {
-  if (!pointerDownPos || !current || els.reader.hidden || anyOverlayOpen()) return;
+  if (!pointerDownPos || e.isPrimary === false || e.pointerId !== pointerDownPos.id) return;
+  if (!current || els.reader.hidden || anyOverlayOpen()) { pointerDownPos = null; return; }
   const dir = swipeDirection(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
   if (!dir) return;
-  if (current.book.format === 'pdf' && current.zoom > 1) return;
+  if (current.book.format === 'pdf' && current.zoom > 1) { pointerDownPos = null; return; }
   const selection = window.getSelection();
-  if (selection && !selection.isCollapsed && selection.toString().trim()) return;
+  if (selection && !selection.isCollapsed && selection.toString().trim()) { pointerDownPos = null; return; }
+  pointerDownPos = null;
   suppressClickUntil = Date.now() + 400;
   turnPage(dir);
 }, { passive: true });
 
 els.scroll.addEventListener('click', (e) => {
   if (!current || els.reader.hidden) return;
-  if (Date.now() < suppressClickUntil) return;
+  if (Date.now() < suppressClickUntil) { pointerDownPos = null; return; }
   if (anyOverlayOpen()) return;
   if (e.target.closest('a, button, input, select, textarea, label, [contenteditable], mark.reader-hl')) return;
   const selection = window.getSelection();
   if (selection && !selection.isCollapsed && selection.toString().trim()) return;
-  if (pointerDownPos && isDragDistance(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y)) return;
+  if (pointerDownPos && isDragDistance(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y)) {
+    pointerDownPos = null;
+    return;
+  }
   pointerDownPos = null;
   const rect = els.scroll.getBoundingClientRect();
   const zone = clickZone(e.clientX - rect.left, rect.width);
@@ -998,7 +1031,13 @@ document.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('resize', () => {
-  if (current && !els.reader.hidden) scheduleRepaginate(220);
+  if (!current || els.reader.hidden) return;
+  if (current.book.format !== 'pdf') {
+    const w = els.content.clientWidth;
+    const h = els.content.clientHeight;
+    if (Math.abs(w - lastLayoutSize.w) < 2 && Math.abs(h - lastLayoutSize.h) < 2) return;
+  }
+  scheduleRepaginate(220);
 });
 
 /* ---------------- 本地备份（导出 / 导入 JSON） ---------------- */
@@ -1006,7 +1045,7 @@ $('backup-export-btn')?.addEventListener('click', async () => {
   try {
     statsCtrl.flushTick();
     const [bookmarks, highlights] = await Promise.all([db.listBookmarks(), db.listHighlights()]);
-    const appVersion = document.querySelector('.version-tag')?.textContent?.trim() || '1.0.3';
+    const appVersion = document.querySelector('.version-tag')?.textContent?.trim() || '';
     const payload = buildBackupPayload({
       appVersion,
       settings,

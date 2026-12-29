@@ -1,8 +1,18 @@
-# 青简 `1.0.4`
+# 青简 `1.0.5`
 
 > 暖白纸感与液态玻璃结合的轻量开源小说阅读器，支持 **EPUB / PDF / TXT**。
 
 一套共享的原生 Web 核心代码（零前端框架依赖），通过 **Vite + Electron + Capacitor** 同步构建 Web、Windows 与 Android 三端应用。
+
+---
+
+## 下载安装
+
+前往 [GitHub Releases](https://github.com/1SmithJohn4/qing-jian/releases/latest) 获取最新安装包：
+
+- **Android**：`qing-jian-<版本>.apk`（持久化 Release 签名，新版本可直接覆盖安装，保留书架与阅读记录）
+- **Windows 便携版**：`qing-jian-portable-<版本>.exe`（免安装，双击即用）
+- **Windows 安装版**：`Setup.<版本>.exe`
 
 ---
 
@@ -20,8 +30,8 @@
 | 平台 | 技术栈 | 状态 |
 |---|---|---|
 | **Web / 单文件预览** | Vite + 原生 JS/CSS | ✅ 可构建运行 |
-| **Android** | Capacitor 7 | ✅ 持久化 Release 签名，支持覆盖升级、屏幕常亮、音量键翻页与外部文件关联打开 |
-| **Windows** | Electron + electron-builder | ⚙️ 工程配置就绪，可通过 GitHub Actions 打包 `.exe` |
+| **Android** | Capacitor 7 | ✅ 已发布签名 `.apk`，支持覆盖升级、屏幕常亮、音量键翻页与外部文件关联打开 |
+| **Windows** | Electron + electron-builder | ✅ GitHub Actions 自动打包便携版与安装版 `.exe` |
 
 - **书架与本地存储**：多选导入与全局拖拽导入 EPUB / PDF / TXT（SHA-256 指纹去重提醒），书籍文件、阅读进度、书签与划线批注均仅保存在本机 IndexedDB（不上传）。支持最近阅读 / 导入时间 / 书名 / 自定义排序、长按拖拽排序、关键词与状态筛选（`全部 / 在读 / 未读 / 已读完`），无封面书籍按书名生成低饱和度纸感/水墨封面。内置自创示例小说《灯塔与信》。
 - **阅读时长统计**：纯本地 `localStorage` 计时（2 分钟无操作自动暂停、单次增量上限 30 秒），提供今日 / 近 7 日 / 累计 / 连续阅读天数、近 7 日柱状图与各书籍时长明细，可一键确认清除。
@@ -50,10 +60,10 @@ npm run android:sync   # 构建 Web 并同步到 Android 工程
 
 ## 版本同步与覆盖安装
 
-本项目使用**纯数字版本号**（如 `1.0.4`，无 `v` 前缀），并提供一键同步脚本：
+本项目使用**纯数字版本号**（如 `1.0.5`，无 `v` 前缀），并提供一键同步脚本：
 
 ```bash
-npm run version:bump -- 1.0.4
+npm run version:bump -- 1.0.5
 ```
 
 该脚本会自动校验纯数字格式，并同步更新：
@@ -61,7 +71,7 @@ npm run version:bump -- 1.0.4
 - `index.html` → 界面版本号显示
 - `android/app/build.gradle` → `versionName` 与自增 `versionCode`
 
-Android 发布包通过持久化 Release 密钥签名（密钥保存在 GitHub Actions Encrypted Secrets 中，不入库）。推送版本标签（如 `v1.0.4` 或 `1.0.4`）或在 Actions 页面手动运行工作流即可自动构建并签名发布：
+Android 发布包通过持久化 Release 密钥签名（密钥保存在 GitHub Actions Encrypted Secrets 中，不入库）。推送版本标签（如 `v1.0.5` 或 `1.0.5`）或在 Actions 页面手动运行工作流即可自动构建、签名并上传 `.apk` / `.exe` 至 Release 页面：
 
 - 本地打包：`./gradlew assembleRelease`（在 `android/` 目录下执行，需设置 `ANDROID_KEYSTORE_*` 环境变量或提供本地 `android/keystore.properties`）
 - 云端打包：见 [.github/workflows/build.yml](.github/workflows/build.yml)
@@ -109,8 +119,10 @@ qing-jian/
 
 ## 已知限制
 
-- 不支持 DRM 加密电子书与云同步，数据仅存本机。
+- 不支持 DRM 加密电子书与云同步，数据仅存本机（可通过设置中的「本地数据备份」手动导出/导入 JSON）。
 - 扫描版 PDF 无文本层，不支持选字与搜索（可正常翻页查看）。
+- 正文划线摘录与批注目前仅支持 TXT / EPUB，暂不支持 PDF 画布划线。
+- 离线繁转简内置 783 组常见文学繁体→简体二字对，并非完整词库。
 - EPUB 远程外链资源（图片/字体/样式表）默认拦截，保护隐私。
 - 全文搜索支持分页增量渲染（「加载更多」），安全上限 50000 处。
 
