@@ -305,9 +305,18 @@ export function createSearchController({
     $('search-clear').addEventListener('click', clearHighlights);
   }
 
+  function searchText(query) {
+    const q = String(query || '').trim().slice(0, 60);
+    if (!q) return;
+    open();
+    $('search-input').value = q;
+    run();
+  }
+
   return {
     reset,
     open,
+    searchText,
     applyPdfHighlight,
     clearHighlights,
     bindEvents,

@@ -7,7 +7,7 @@ import {
 } from './highlights.js';
 
 export function createHighlightsController({
-  $, els, getCurrent, currentChapterTitle, showChapter, anyOverlayOpen, toast,
+  $, els, getCurrent, currentChapterTitle, showChapter, anyOverlayOpen, onCreateQuoteCard, onQuickSearch, toast,
 }) {
   let bookHighlights = [];
   let pendingSelection = null; // { startOffset, endOffset, text, rect }
@@ -210,6 +210,7 @@ export function createHighlightsController({
         <div class="bookmark-excerpt hl-excerpt"></div>
         ${h.note ? '<div class="bookmark-note hl-note"></div>' : ''}
         <div class="bookmark-actions">
+          <button data-act="card">制卡</button>
           <button data-act="note">✎ 批注</button>
           <button data-act="copy">复制</button>
           <button data-act="delete">删除</button>
@@ -220,6 +221,16 @@ export function createHighlightsController({
       item.addEventListener('click', async () => {
         els.tocOverlay.hidden = true;
         await showChapter(h.chapterIndex, { anchorOffset: h.startOffset });
+      });
+      item.querySelector('[data-act="card"]').addEventListener('click', (e) => {
+        e.stopPropagation();
+        els.tocOverlay.hidden = true;
+        onCreateQuoteCard?.({
+          text: h.text,
+          note: h.note || '',
+          bookTitle: current.book.title || '',
+          chapterTitle: h.chapterTitle || `第 ${h.chapterIndex + 1} 章`,
+        });
       });
       item.querySelector('[data-act="note"]').addEventListener('click', async (e) => {
         e.stopPropagation();
@@ -327,6 +338,30 @@ export function createHighlightsController({
       const nb = noteBox();
       if (nb) nb.hidden = true;
       if (lastRect) positionBar(lastRect, { isExistingMark: lastIsExisting, noteOpen: false });
+    });
+
+    $('hl-card-btn')?.addEventListener('click', () => {
+      const current = getCurrent();
+      const text = activeHighlight?.text || pendingSelection?.text || '';
+      if (!current || !text) return;
+      const note = activeHighlight?.note || '';
+      const chapterTitle = activeHighlight?.chapterTitle || currentChapterTitle();
+      window.getSelection()?.removeAllRanges();
+      hideBar();
+      onCreateQuoteCard?.({
+        text,
+        note,
+        bookTitle: current.book.title || '',
+        chapterTitle,
+      });
+    });
+
+    $('hl-search-btn')?.addEventListener('click', () => {
+      const text = activeHighlight?.text || pendingSelection?.text || '';
+      if (!text) return;
+      window.getSelection()?.removeAllRanges();
+      hideBar();
+      onQuickSearch?.(text);
     });
 
     $('hl-copy-btn')?.addEventListener('click', async () => {

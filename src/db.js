@@ -2,9 +2,9 @@
 // 若环境不支持 IndexedDB（如某些 file:// 场景），降级为内存存储并给出标记。
 
 const DB_NAME = 'novel-reader';
-const DB_VERSION = 3; // v2 新增 bookmarks；v3 新增 highlights 划线批注表
+const DB_VERSION = 4; // v2 bookmarks；v3 highlights；v4 fonts 自定义字体
 let dbPromise = null;
-let memoryFallback = null; // {books:Map, files:Map, bookmarks:Map, highlights:Map}
+let memoryFallback = null; // {books:Map, files:Map, bookmarks:Map, highlights:Map, fonts:Map}
 
 function openDb() {
   if (dbPromise) return dbPromise;
@@ -24,13 +24,18 @@ function openDb() {
         const hlStore = db.createObjectStore('highlights', { keyPath: 'id' });
         hlStore.createIndex('bookId', 'bookId', { unique: false });
       }
+      if (!db.objectStoreNames.contains('fonts')) {
+        db.createObjectStore('fonts', { keyPath: 'id' });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => resolve(null);
     req.onblocked = () => resolve(null);
   }).then((db) => {
     if (!db && !memoryFallback) {
-      memoryFallback = { books: new Map(), files: new Map(), bookmarks: new Map(), highlights: new Map() };
+      memoryFallback = {
+        books: new Map(), files: new Map(), bookmarks: new Map(), highlights: new Map(), fonts: new Map(),
+      };
     }
     return db;
   });
@@ -177,6 +182,30 @@ export async function deleteHighlight(id) {
   const db = await openDb();
   if (db) await tx(db, 'highlights', 'readwrite', (s) => s.delete(id));
   else memoryFallback.highlights.delete(id);
+}
+
+/* ---------------- 自定义字体（本地持久化） ---------------- */
+// font: {id, name, family, size, createdAt, data: ArrayBuffer}
+
+export async function listFonts() {
+  const db = await openDb();
+  const items = db
+    ? await tx(db, 'fonts', 'readonly', (s) => s.getAll())
+    : [...memoryFallback.fonts.values()];
+  return items.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+}
+
+export async function saveFont(font) {
+  const db = await openDb();
+  if (db) await tx(db, 'fonts', 'readwrite', (s) => s.put(font));
+  else memoryFallback.fonts.set(font.id, font);
+  return font;
+}
+
+export async function deleteFont(id) {
+  const db = await openDb();
+  if (db) await tx(db, 'fonts', 'readwrite', (s) => s.delete(id));
+  else memoryFallback.fonts.delete(id);
 }
 
 export function newId() {

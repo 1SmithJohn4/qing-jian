@@ -31,7 +31,7 @@
           <div class="brand-text">
             <h1>
               <span class="brand-title">青简</span>
-              <span class="version-tag">1.0.8</span>
+              <span class="version-tag">1.0.9</span>
             </h1>
             <p class="brand-sub">静心阅读 · EPUB / PDF / TXT</p>
           </div>
@@ -130,9 +130,13 @@
       <div id="reader-dimmer" class="reader-dimmer" aria-hidden="true"></div>
       <div id="chapter-running-head" class="chapter-running-head" aria-hidden="true" hidden></div>
       <div id="page-indicator" class="page-indicator" aria-hidden="true" hidden></div>
+      <div id="jump-back-wrap" class="jump-back-wrap liquid-glass" hidden>
+        <button id="jump-back-btn" class="jump-back-btn" type="button"></button>
+        <button id="jump-back-dismiss" class="jump-back-dismiss" type="button" aria-label="关闭返回提示">✕</button>
+      </div>
       <div id="tap-hint" class="tap-hint liquid-glass" hidden>左侧上一页 · 右侧下一页 · 中间显隐工具栏</div>
 
-      <!-- 选区悬浮玻璃工具条（划线 / 批注 / 复制） -->
+      <!-- 选区悬浮玻璃工具条（划线 / 批注 / 制卡 / 搜索 / 复制） -->
       <div id="selection-bar" class="selection-bar liquid-glass" hidden role="toolbar" aria-label="文本操作">
         <div class="hl-bar-row">
           <button class="hl-swatch hl-swatch-amber" data-color="amber" type="button" title="暖黄划线" aria-label="暖黄划线"></button>
@@ -141,6 +145,8 @@
           <button class="hl-swatch hl-swatch-rose" data-color="rose" type="button" title="淡陶划线" aria-label="淡陶划线"></button>
           <span class="hl-bar-sep" aria-hidden="true"></span>
           <button id="hl-note-btn" class="hl-action-btn" type="button">批注</button>
+          <button id="hl-card-btn" class="hl-action-btn" type="button">制卡</button>
+          <button id="hl-search-btn" class="hl-action-btn" type="button">搜</button>
           <button id="hl-copy-btn" class="hl-action-btn" type="button">复制</button>
           <button id="hl-delete-btn" class="hl-action-btn hl-delete-btn" type="button" hidden>删除</button>
         </div>
@@ -317,6 +323,12 @@
               <option value="system">系统默认</option>
             </select>
           </label>
+          <div class="custom-font-bar">
+            <button id="font-import-btn" class="backup-btn custom-font-import-btn" type="button">导入本地字体</button>
+            <input id="font-file-input" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden />
+            <span class="custom-font-hint">支持 TTF / OTF / WOFF2，仅存本机</span>
+          </div>
+          <div id="custom-fonts-list" class="custom-fonts-list" hidden></div>
 
           <div class="settings-divider" aria-hidden="true"></div>
 
@@ -405,6 +417,72 @@
           <button id="stats-reset" class="stats-reset-btn" type="button">清除统计记录</button>
         </div>
       </aside>
+    </div>
+
+    <!-- 书籍信息编辑弹窗 -->
+    <div id="book-edit-overlay" class="overlay modal-overlay" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="book-edit-heading">
+        <div class="drawer-head modal-head">
+          <span id="book-edit-heading">编辑书籍信息</span>
+          <button id="book-edit-close" class="icon-btn close-btn" type="button" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="book-edit-cover-row">
+            <div id="book-edit-cover-preview" class="book-cover"></div>
+            <div class="book-edit-cover-actions">
+              <button id="book-edit-cover-upload" class="backup-btn" type="button">更换封面</button>
+              <button id="book-edit-cover-reset" class="backup-btn" type="button">恢复默认</button>
+              <input id="book-edit-cover-input" type="file" accept="image/*" hidden />
+            </div>
+          </div>
+          <label class="setting-group">
+            <span class="setting-label">书名</span>
+            <input id="book-edit-title" class="modal-input" type="text" maxlength="120" autocomplete="off" />
+          </label>
+          <label class="setting-group">
+            <span class="setting-label">作者</span>
+            <input id="book-edit-author" class="modal-input" type="text" maxlength="80" placeholder="佚名" autocomplete="off" />
+          </label>
+          <div class="book-edit-status-row">
+            <button id="book-edit-mark-done" class="backup-btn" type="button">标为已读完</button>
+            <button id="book-edit-mark-unread" class="backup-btn" type="button">重置为未读</button>
+          </div>
+          <div class="modal-actions">
+            <button id="book-edit-cancel" class="backup-btn" type="button">取消</button>
+            <button id="book-edit-save" class="primary-btn-solid" type="button">保存</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 金句分享卡片弹窗 -->
+    <div id="quote-card-overlay" class="overlay modal-overlay" hidden>
+      <div class="modal-card qc-modal-card" role="dialog" aria-modal="true" aria-labelledby="quote-card-heading">
+        <div class="drawer-head modal-head">
+          <span id="quote-card-heading">金句卡片</span>
+          <button id="quote-card-close" class="icon-btn close-btn" type="button" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-body qc-body">
+          <div class="qc-preview-wrap">
+            <canvas id="quote-card-canvas" class="qc-canvas" aria-label="金句卡片预览"></canvas>
+          </div>
+          <div class="qc-controls">
+            <div class="qc-theme-row" role="group" aria-label="卡片纸面配色">
+              <button class="theme-btn theme-light qc-theme-btn" data-qc-theme="light" type="button">暖白</button>
+              <button class="theme-btn theme-sepia qc-theme-btn" data-qc-theme="sepia" type="button">素青</button>
+              <button class="theme-btn theme-dark qc-theme-btn" data-qc-theme="dark" type="button">墨夜</button>
+            </div>
+            <label id="quote-card-note-row" class="check-label" hidden>
+              <input id="quote-card-show-note" type="checkbox" checked />
+              <span>显示批注</span>
+            </label>
+          </div>
+          <div class="modal-actions">
+            <button id="quote-card-copy" class="backup-btn" type="button">复制图片</button>
+            <button id="quote-card-save" class="primary-btn-solid" type="button">保存图片</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div id="drop-mask" class="drop-mask" hidden><span>松开以导入书籍</span></div>

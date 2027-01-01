@@ -568,4 +568,50 @@ const { normalizeHighlight, normalizeHighlightColor, computeSelectionBarMode, fo
   ok('划线批注：色板兜底、避让定位、字段规范化与 Markdown 分章导出');
 }
 
+/* ---- 预计剩余阅读时间 ---- */
+console.log('预计剩余时间:');
+const { countReadableChars, estimateRemainingMinutes, formatRemainingTime } = await import('../src/reading-time.js');
+{
+  assert.strictEqual(countReadableChars('  你好 世界  '), 4);
+  assert.strictEqual(countReadableChars('hello world'), 3);
+  assert.strictEqual(countReadableChars('夜色漫过窗台 hello'), 8);
+  assert.strictEqual(estimateRemainingMinutes({ totalChars: 0, pageIndex: 0, pageCount: 1 }), 0);
+  assert.strictEqual(estimateRemainingMinutes({ totalChars: 2100, pageIndex: 0, pageCount: 5, charsPerMinute: 420 }), 5);
+  assert.strictEqual(estimateRemainingMinutes({ totalChars: 2100, pageIndex: 2, pageCount: 5, charsPerMinute: 420 }), 3);
+  assert.strictEqual(estimateRemainingMinutes({ totalChars: 100, pageIndex: 0, pageCount: 1, charsPerMinute: 420 }), 0.5);
+  assert.strictEqual(formatRemainingTime(0), '');
+  assert.strictEqual(formatRemainingTime(0.5), '约剩 <1 分钟');
+  assert.strictEqual(formatRemainingTime(0.5, { compact: true }), '约<1分');
+  assert.strictEqual(formatRemainingTime(75), '约剩 1 小时 15 分钟');
+  assert.strictEqual(formatRemainingTime(6, { compact: true }), '约6分');
+  ok('预计剩余时间：中英文字数统计、页码折算与文案格式化');
+}
+
+/* ---- 金句分享卡片 ---- */
+console.log('金句卡片:');
+const { normalizeQuoteCardTheme, wrapQuoteLines, trimQuoteText } = await import('../src/quote-card.js');
+{
+  assert.strictEqual(normalizeQuoteCardTheme('sepia'), 'sepia');
+  assert.strictEqual(normalizeQuoteCardTheme('unknown'), 'light');
+  assert.strictEqual(trimQuoteText('短句', 10), '短句');
+  assert.ok(trimQuoteText('一二三四五六七八九十甲乙', 8).endsWith('…'));
+  const lines = wrapQuoteLines('一二三四\nhello world test', 8, (s) => s.length);
+  assert.strictEqual(lines[0], '一二三四');
+  assert.ok(lines.length >= 3);
+  ok('金句卡片：纸面主题兜底、长文裁剪与中英文混排折行');
+}
+
+/* ---- 自定义字体校验 ---- */
+console.log('自定义字体:');
+const { isSupportedFontFile, deriveFontDisplayName } = await import('../src/ui-fonts.js');
+{
+  assert.strictEqual(isSupportedFontFile('SourceHanSerif.otf'), true);
+  assert.strictEqual(isSupportedFontFile('my-font.woff2'), true);
+  assert.strictEqual(isSupportedFontFile('font.TTF'), true);
+  assert.strictEqual(isSupportedFontFile('malware.exe'), false);
+  assert.strictEqual(deriveFontDisplayName('LXGW_WenKai-Regular.ttf'), 'LXGW WenKai Regular');
+  assert.strictEqual(deriveFontDisplayName('.woff2'), '自定义字体');
+  ok('自定义字体：格式校验与展示名称解析');
+}
+
 console.log(`\n全部 ${passed} 项测试通过 ✅`);

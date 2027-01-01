@@ -211,7 +211,8 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
             <span class="tag-status">${pct <= 0 ? '未读' : pct >= 100 ? '已读完' : `${pct}%`}</span>
           </div>
         </div>
-        <button class="book-delete" type="button" title="删除" aria-label="删除">✕</button>${handleHtml}`;
+        <button class="book-delete" type="button" title="删除" aria-label="删除">✕</button>
+        <button class="book-edit" type="button" title="编辑书籍信息" aria-label="编辑书籍信息">✎</button>${handleHtml}`;
       card.querySelector('.book-title').textContent = book.title;
       const coverTitle = card.querySelector('.cover-title');
       if (coverTitle) coverTitle.textContent = book.title;
@@ -224,6 +225,10 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
       if (dragHandle) {
         dragHandle.addEventListener('click', (e) => e.stopPropagation());
       }
+      card.querySelector('.book-edit').addEventListener('click', (e) => {
+        e.stopPropagation();
+        openEditModal(book);
+      });
       card.querySelector('.book-delete').addEventListener('click', async (e) => {
         e.stopPropagation();
         if (confirm(`确定删除《${book.title}》吗？阅读进度、书签与笔记也会一并删除。`)) {
@@ -349,7 +354,7 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
 
     els.grid.addEventListener('pointerdown', (e) => {
       if (e.button > 0 || e.isPrimary === false) return;
-      if (e.target.closest('.book-delete')) return;
+      if (e.target.closest('.book-delete, .book-edit')) return;
       // 防御性清理：避免上一次拖拽意外残留导致卡片永远浮在半空
       if (shelfDrag) finishDrag(false);
       if (shelfFilterQuery.trim() || shelfFilterStatus !== 'all') return;
@@ -405,6 +410,63 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
       }
     });
 
+    // 书籍信息编辑弹窗事件
+    const editOv = $('book-edit-overlay');
+    if (editOv) {
+      $('book-edit-close')?.addEventListener('click', closeEditModal);
+      $('book-edit-cancel')?.addEventListener('click', closeEditModal);
+      editOv.addEventListener('click', (e) => { if (e.target === editOv) closeEditModal(); });
+      $('book-edit-cover-upload')?.addEventListener('click', () => $('book-edit-cover-input')?.click());
+      $('book-edit-cover-input')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file || !editingBook) return;
+        const dataUrl = await coverToDataUrl(file);
+        if (dataUrl) {
+          editingCover = dataUrl;
+          renderEditCoverPreview($('book-edit-title')?.value || editingBook.title, editingCover);
+        }
+      });
+      $('book-edit-cover-reset')?.addEventListener('click', () => {
+        if (!editingBook) return;
+        editingCover = '';
+        renderEditCoverPreview($('book-edit-title')?.value || editingBook.title, '');
+      });
+      $('book-edit-title')?.addEventListener('input', (e) => {
+        if (!editingCover) renderEditCoverPreview(e.target.value, '');
+      });
+      $('book-edit-mark-done')?.addEventListener('click', async () => {
+        if (!editingBook) return;
+        const next = { ...editingBook, progress: { ...(editingBook.progress || {}), percent: 100 } };
+        if (next.totalUnits > 0) next.progress.chapterIndex = next.totalUnits - 1;
+        await db.updateBook(next);
+        closeEditModal();
+        await render();
+        toast('已标为已读完', 1800);
+      });
+      $('book-edit-mark-unread')?.addEventListener('click', async () => {
+        if (!editingBook) return;
+        const next = {
+          ...editingBook,
+          progress: { chapterIndex: 0, anchorOffset: 0, chapterRatio: 0, scrollRatio: 0, pageIndex: 0, page: 1, percent: 0 },
+        };
+        await db.updateBook(next);
+        closeEditModal();
+        await render();
+        toast('已重置阅读进度为未读', 1800);
+      });
+      $('book-edit-save')?.addEventListener('click', async () => {
+        if (!editingBook) return;
+        const nextTitle = ($('book-edit-title')?.value || '').trim();
+        if (!nextTitle) { toast('书名不能为空'); return; }
+        const nextAuthor = ($('book-edit-author')?.value || '').trim();
+        await db.updateBook({ ...editingBook, title: nextTitle, author: nextAuthor, cover: editingCover });
+        closeEditModal();
+        await render();
+        toast('已保存书籍信息', 1800);
+      });
+    }
+
     // 全局拖拽导入
     let dragDepth = 0;
     window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; els.dropMask.hidden = false; });
@@ -418,6 +480,42 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
     });
   }
 
+  let editingBook = null;
+  let editingCover = '';
+
+  function renderEditCoverPreview(title, cover) {
+    const prev = $('book-edit-cover-preview');
+    if (!prev) return;
+    const tone = coverToneForTitle(title || '书');
+    prev.classList.toggle('has-cover', Boolean(cover));
+    if (cover) {
+      prev.removeAttribute('style');
+      prev.innerHTML = `<img alt="封面预览" src="${cover}" draggable="false">`;
+    } else {
+      prev.setAttribute('style', `--cover-bg:${tone.bg};--cover-fg:${tone.fg};--cover-accent:${tone.accent}`);
+      prev.innerHTML = '<span class="cover-title"></span>';
+      prev.querySelector('.cover-title').textContent = title || '书名';
+    }
+  }
+
+  function openEditModal(book) {
+    const ov = $('book-edit-overlay');
+    if (!ov || !book) return;
+    editingBook = book;
+    editingCover = book.cover || '';
+    $('book-edit-title').value = book.title || '';
+    $('book-edit-author').value = book.author || '';
+    renderEditCoverPreview(book.title, editingCover);
+    ov.hidden = false;
+  }
+
+  function closeEditModal() {
+    const ov = $('book-edit-overlay');
+    if (ov) ov.hidden = true;
+    editingBook = null;
+    editingCover = '';
+  }
+
   return {
     getSortMode: () => shelfSortMode,
     getCustomOrder: () => shelfCustomOrder,
@@ -426,6 +524,8 @@ export function createShelfController({ $, els, openBook, updateStatsLabel, toas
     importFile,
     importFiles,
     render,
+    isEditOpen: () => Boolean($('book-edit-overlay') && !$('book-edit-overlay').hidden),
+    closeEditModal,
     seedSampleIfNeeded,
     bindEvents,
   };
